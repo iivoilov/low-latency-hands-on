@@ -1,0 +1,4 @@
+bc87ae8efac6db530118a7af824e012a48488f1834cb97ddcd970d545b14ca13  drivers/net/ethernet/intel/ixgbe/ixgbe.h
+ddc902ff5da869f8b4eff7ac7fa84cdc0c4097e636c6df292f1c5022e7717603  drivers/net/ethernet/intel/ixgbe/ixgbe_main.c
+c62950a614bd699704ddabadc1c0aef5890475837ec80bbff1e5287516af5028  drivers/net/ethernet/intel/ixgbe/ixgbe_ptp.c
+5311c3ecd5cba34df11d304275240319b8328082dd28bf9fd092b18c5edb45ce  drivers/net/ethernet/intel/ixgbe/ixgbe_xsk.c

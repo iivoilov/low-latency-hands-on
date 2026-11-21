@@ -1,0 +1,202 @@
+--- a/drivers/net/ixgbe/ixgbe_rxtx.h
++++ b/drivers/net/ixgbe/ixgbe_rxtx.h
+@@ -134,6 +134,8 @@
+ 	/** flags to set in mbuf when a vlan is detected. */
+ 	uint64_t            vlan_flags;
+ 	uint64_t	    offloads; /**< Rx offloads with RTE_ETH_RX_OFFLOAD_* */
++	int timestamp_dynfield_offset;
++	uint64_t timestamp_dynflag;
+ 	/** need to alloc dummy mbuf, for wraparound when scanning hw ring */
+ 	struct rte_mbuf fake_mbuf;
+ 	/** hold packets to return to application */
+--- a/drivers/net/ixgbe/ixgbe_rxtx.c
++++ b/drivers/net/ixgbe/ixgbe_rxtx.c
+@@ -31,6 +31,7 @@
+ #include <rte_mempool.h>
+ #include <rte_malloc.h>
+ #include <rte_mbuf.h>
++#include <rte_mbuf_dyn.h>
+ #include <rte_ether.h>
+ #include <ethdev_driver.h>
+ #include <rte_security_driver.h>
+@@ -1950,6 +1951,25 @@
+ 			rxm->hash.fdir.id = rte_le_to_cpu_16(
+ 					rxd.wb.lower.hi_dword.csum_ip.ip_id);
+ 		}
++		if (unlikely((rxq->offloads & RTE_ETH_RX_OFFLOAD_TIMESTAMP) &&
++			     (rte_le_to_cpu_32(staterr) & IXGBE_RXD_STAT_TSIP) && pkt_len >= 8)) {
++			rte_le64_t encoded;
++			uint64_t raw, low;
++
++			/* X550 appends SYSTIML/SYSTIMH to each timestamped frame. */
++			rte_memcpy(&encoded, rte_pktmbuf_mtod_offset(rxm,
++				   const uint8_t *, pkt_len - 8), sizeof(encoded));
++			raw = rte_le_to_cpu_64(encoded);
++			low = raw & UINT32_MAX;
++			if (likely(low < 1000000000ULL)) {
++				*RTE_MBUF_DYNFIELD(rxm, rxq->timestamp_dynfield_offset,
++						  rte_mbuf_timestamp_t *) =
++					(raw >> 32) * 1000000000ULL + low;
++				rxm->ol_flags |= rxq->timestamp_dynflag;
++			}
++			rxm->pkt_len -= 8;
++			rxm->data_len -= 8;
++		}
+ 		/*
+ 		 * Store the mbuf address into the next entry of the array
+ 		 * of returned packets.
+@@ -3064,6 +3084,10 @@
+ 	    hw->mac.type == ixgbe_mac_E610)
+ 		offloads |= RTE_ETH_RX_OFFLOAD_OUTER_IPV4_CKSUM;
+ 
++	/* This initial timestamp path is restricted to the X550 PF clock. */
++	if (hw->mac.type == ixgbe_mac_X550)
++		offloads |= RTE_ETH_RX_OFFLOAD_TIMESTAMP;
++
+ #ifdef RTE_LIB_SECURITY
+ 	if (dev->security_ctx)
+ 		offloads |= RTE_ETH_RX_OFFLOAD_SECURITY;
+@@ -3086,11 +3110,16 @@
+ 	uint16_t len;
+ 	struct ixgbe_adapter *adapter = dev->data->dev_private;
+ 	uint64_t offloads;
++	int timestamp_offset = -1;
++	uint64_t timestamp_flag = 0;
+ 
+ 	PMD_INIT_FUNC_TRACE();
+ 	hw = IXGBE_DEV_PRIVATE_TO_HW(dev->data->dev_private);
+ 
+ 	offloads = rx_conf->offloads | dev->data->dev_conf.rxmode.offloads;
++	if ((offloads & RTE_ETH_RX_OFFLOAD_TIMESTAMP) &&
++	    rte_mbuf_dyn_rx_timestamp_register(&timestamp_offset, &timestamp_flag))
++		return -rte_errno;
+ 
+ 	/*
+ 	 * Validate number of receive descriptors.
+@@ -3128,6 +3157,8 @@
+ 	rxq->drop_en = rx_conf->rx_drop_en;
+ 	rxq->rx_deferred_start = rx_conf->rx_deferred_start;
+ 	rxq->offloads = offloads;
++	rxq->timestamp_dynfield_offset = timestamp_offset;
++	rxq->timestamp_dynflag = timestamp_flag;
+ 
+ 	/*
+ 	 * The packet type in RX descriptor is different for different NICs.
+@@ -4954,6 +4985,12 @@
+ 		dev->rx_pkt_burst = ixgbe_recv_pkts;
+ 	}
+ 
++	/* Timestamp trailers are implemented by the scalar, single-buffer path. */
++	if (dev->data->dev_conf.rxmode.offloads & RTE_ETH_RX_OFFLOAD_TIMESTAMP) {
++		dev->rx_pkt_burst = ixgbe_recv_pkts;
++		dev->recycle_rx_descriptors_refill = NULL;
++	}
++
+ 	/* Propagate information about RX function choice through all queues. */
+ 
+ 	rx_using_sse =
+@@ -5280,6 +5317,22 @@
+ 	if (rc)
+ 		return rc;
+ 
++	if (rx_conf->offloads & RTE_ETH_RX_OFFLOAD_TIMESTAMP) {
++		uint32_t control;
++
++		if (hw->mac.type != ixgbe_mac_X550 || dev->data->scattered_rx)
++			return -ENOTSUP;
++		/* Enable all-packet trailers without resetting or steering SYSTIME. */
++		control = IXGBE_READ_REG(hw, IXGBE_TSAUXC);
++		IXGBE_WRITE_REG(hw, IXGBE_TSAUXC,
++			       control & ~IXGBE_TSAUXC_DISABLE_SYSTIME);
++		control = IXGBE_READ_REG(hw, IXGBE_TSYNCRXCTL);
++		control &= ~IXGBE_TSYNCRXCTL_TYPE_MASK;
++		control |= IXGBE_TSYNCRXCTL_ENABLED | IXGBE_TSYNCRXCTL_TYPE_ALL |
++			   IXGBE_TSYNCRXCTL_TSIP_UT_EN;
++		IXGBE_WRITE_REG(hw, IXGBE_TSYNCRXCTL, control);
++		IXGBE_WRITE_FLUSH(hw);
++	}
+ 	ixgbe_set_rx_function(dev);
+ 
+ 	return 0;
+--- a/drivers/net/ixgbe/ixgbe_ethdev.c
++++ b/drivers/net/ixgbe/ixgbe_ethdev.c
+@@ -19,6 +19,7 @@
+ #include <rte_log.h>
+ #include <rte_debug.h>
+ #include <rte_pci.h>
++#include <rte_spinlock.h>
+ #include <bus_pci_driver.h>
+ #include <rte_branch_prediction.h>
+ #include <rte_memory.h>
+@@ -336,6 +337,7 @@
+ static int ixgbevf_get_regs(struct rte_eth_dev *dev,
+ 				struct rte_dev_reg_info *regs);
+ 
++static int ixgbe_read_clock(struct rte_eth_dev *dev, uint64_t *clock);
+ static int ixgbe_timesync_enable(struct rte_eth_dev *dev);
+ static int ixgbe_timesync_disable(struct rte_eth_dev *dev);
+ static int ixgbe_timesync_read_rx_timestamp(struct rte_eth_dev *dev,
+@@ -552,6 +554,7 @@
+ 	.rxq_info_get         = ixgbe_rxq_info_get,
+ 	.txq_info_get         = ixgbe_txq_info_get,
+ 	.recycle_rxq_info_get = ixgbe_recycle_rxq_info_get,
++	.read_clock           = ixgbe_read_clock,
+ 	.timesync_enable      = ixgbe_timesync_enable,
+ 	.timesync_disable     = ixgbe_timesync_disable,
+ 	.timesync_read_rx_timestamp = ixgbe_timesync_read_rx_timestamp,
+@@ -2470,6 +2473,17 @@
+ 	 */
+ 	adapter->rx_bulk_alloc_allowed = true;
+ 	adapter->rx_vec_allowed = true;
++	if (dev->data->dev_conf.rxmode.offloads & RTE_ETH_RX_OFFLOAD_TIMESTAMP) {
++		const uint64_t incompatible = RTE_ETH_RX_OFFLOAD_SCATTER |
++			RTE_ETH_RX_OFFLOAD_TCP_LRO | RTE_ETH_RX_OFFLOAD_KEEP_CRC |
++			RTE_ETH_RX_OFFLOAD_SECURITY;
++
++		if (adapter->hw.mac.type != ixgbe_mac_X550 ||
++		    (dev->data->dev_conf.rxmode.offloads & incompatible))
++			return -ENOTSUP;
++		adapter->rx_bulk_alloc_allowed = false;
++		adapter->rx_vec_allowed = false;
++	}
+ 
+ 	return 0;
+ }
+@@ -7114,6 +7128,26 @@
+ 	return 0;
+ }
+ 
++/* Serialize the latch/read sequence among callers of the raw clock API. */
++static rte_spinlock_t ixgbe_rx_clock_lock = RTE_SPINLOCK_INITIALIZER;
++
++static int
++ixgbe_read_clock(struct rte_eth_dev *dev, uint64_t *clock)
++{
++	struct ixgbe_hw *hw = IXGBE_DEV_PRIVATE_TO_HW(dev->data->dev_private);
++	uint32_t low, high;
++
++	if (hw->mac.type != ixgbe_mac_X550)
++		return -ENOTSUP;
++	rte_spinlock_lock(&ixgbe_rx_clock_lock);
++	IXGBE_READ_REG(hw, IXGBE_SYSTIMR);
++	low = IXGBE_READ_REG(hw, IXGBE_SYSTIML);
++	high = IXGBE_READ_REG(hw, IXGBE_SYSTIMH);
++	rte_spinlock_unlock(&ixgbe_rx_clock_lock);
++	*clock = (uint64_t)high * 1000000000ULL + low;
++	return 0;
++}
++
+ static int
+ ixgbe_timesync_read_time(struct rte_eth_dev *dev, struct timespec *ts)
+ {
+@@ -7136,6 +7170,10 @@
+ 	struct timespec ts;
+ 
+ 	memset(&ts, 0, sizeof(struct timespec));
++
++	/* Do not reset the counter used by the all-packet RX timestamp mode. */
++	if (dev->data->dev_conf.rxmode.offloads & RTE_ETH_RX_OFFLOAD_TIMESTAMP)
++		return -ENOTSUP;
+ 
+ 	/* get current system time */
+ 	clock_gettime(CLOCK_REALTIME, &ts);

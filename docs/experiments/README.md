@@ -1,6 +1,6 @@
 # Experiments and measurement methods
 
-Measurements were collected on 12–16 November 2026. The names below are hardware
+Measurements were collected on 12–21 November 2026. The names below are hardware
 labels, not host names. [Machine-readable hardware](../../configs/hardware.json)
 and [profile parameters/checksums](profiles.json) accompany the reports.
 
@@ -28,6 +28,16 @@ cores are on node 0. Placement pins are not exclusive CPU reservations.
 6. [Hardened SipHash C++ baseline](2026-11-13-siphash.md): shared C++/Rust
    validation and state bounds, C++ keyed hashing without collision rejection,
    full native validation and 36 separate-host timing trials.
+
+## Ingest time research
+
+The [NIC-to-RX article](../articles/nic-to-rx.md) compares working OS sockets,
+native AF_XDP zero-copy and scalar DPDK on the Ryzen/X550T receiver, with
+30 fresh target-feed-qualified trials. It provides result tables, CPU/loss and
+clock diagnostics, separate moderation tuning, reversible instrumentation and a
+[reproduction guide](../articles/nic-to-rx-reproduction.md). The X550T link
+negotiates 1 Gbps; offered payload load is about 9.2 Mbps. Historical studies
+below retain their original hardware and measurement boundaries.
 
 ## Newer experiments
 
@@ -86,8 +96,9 @@ checked against `profiles.json`.
 These observations cover small synthetic books and limited repetitions.
 Containers, toolchains, CPU topology, scheduling and network direction all matter.
 No confidence intervals or universal language/hardware rankings are claimed.
-DPDK, exact physical-wire calibration and paired wire-to-L2 measurements remain
-future work. Run your own tests with [the usage guide](../usage.md).
+DPDK RX-only measurements are now available in the ingestion article. Exact
+physical-wire calibration and paired NIC-to-L1 measurements remain future work.
+Run your own tests with [the usage guide](../usage.md).
 
 Current processors end timing after each message's L1 emit/no-update decision,
 including L2, trade and metadata changes. Historical RX-to-L2 timings remain

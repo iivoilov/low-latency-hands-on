@@ -1,0 +1,162 @@
+--- a/drivers/net/ethernet/intel/ixgbe/ixgbe.h
++++ b/drivers/net/ethernet/intel/ixgbe/ixgbe.h
+@@ -30,6 +30,13 @@
+ #include "ixgbe_ipsec.h"
+ 
+ #include <net/xdp.h>
++
++/* AF_XDP private context fits in xdp_buff_xsk::cb. */
++struct ixgbe_xdp_buff {
++	struct xdp_buff xdp;
++	u64 raw_timestamp;
++	bool timestamp_valid;
++};
+ 
+ /* common prefix used by pr_<> macros */
+ #undef pr_fmt
+@@ -1023,6 +1030,7 @@
+ void ixgbe_ptp_overflow_check(struct ixgbe_adapter *adapter);
+ void ixgbe_ptp_rx_hang(struct ixgbe_adapter *adapter);
+ void ixgbe_ptp_tx_hang(struct ixgbe_adapter *adapter);
++u64 ixgbe_ptp_rx_xdp_stamp(struct ixgbe_adapter *adapter, u64 raw);
+ void ixgbe_ptp_rx_pktstamp(struct ixgbe_q_vector *, struct sk_buff *);
+ void ixgbe_ptp_rx_rgtstamp(struct ixgbe_q_vector *, struct sk_buff *skb);
+ static inline void ixgbe_ptp_rx_hwtstamp(struct ixgbe_ring *rx_ring,
+--- a/drivers/net/ethernet/intel/ixgbe/ixgbe_ptp.c
++++ b/drivers/net/ethernet/intel/ixgbe/ixgbe_ptp.c
+@@ -434,6 +434,15 @@
+ 	spin_unlock_irqrestore(&adapter->tmreg_lock, flags);
+ 
+ 	hwtstamp->hwtstamp = ns_to_ktime(ns);
++}
++
++/* Use the same PHC/timecounter conversion as the socket timestamp path. */
++u64 ixgbe_ptp_rx_xdp_stamp(struct ixgbe_adapter *adapter, u64 raw)
++{
++	struct skb_shared_hwtstamps stamp;
++
++	ixgbe_ptp_convert_to_hwtstamp(adapter, &stamp, raw);
++	return ktime_to_ns(stamp.hwtstamp);
+ }
+ 
+ /**
+--- a/drivers/net/ethernet/intel/ixgbe/ixgbe_main.c
++++ b/drivers/net/ethernet/intel/ixgbe/ixgbe_main.c
+@@ -164,6 +164,7 @@
+ 
+ MODULE_DESCRIPTION("Intel(R) 10 Gigabit PCI Express Network Driver");
+ MODULE_LICENSE("GPL v2");
++MODULE_VERSION("6.12.117-xdp-rxstamp1");
+ 
+ DEFINE_STATIC_KEY_FALSE(ixgbe_xdp_locking_key);
+ EXPORT_SYMBOL(ixgbe_xdp_locking_key);
+@@ -10418,6 +10419,32 @@
+ 
+ 	return nxmit;
+ }
++
++/* This experimental metadata implementation covers the zero-copy RX path.
++ * Other RX memory models retain their existing skb timestamp processing.
++ */
++static int ixgbe_xdp_rx_timestamp(const struct xdp_md *_ctx, u64 *timestamp)
++{
++	const struct xdp_buff *xdp = (const void *)_ctx;
++	const struct ixgbe_xdp_buff *ctx;
++	struct ixgbe_adapter *adapter = netdev_priv(xdp->rxq->dev);
++
++	if (adapter->hw.mac.type != ixgbe_mac_X550 &&
++	    adapter->hw.mac.type != ixgbe_mac_X550EM_x &&
++	    adapter->hw.mac.type != ixgbe_mac_x550em_a)
++		return -EOPNOTSUPP;
++	if (xdp->rxq->mem.type != MEM_TYPE_XSK_BUFF_POOL)
++		return -ENODATA;
++	ctx = container_of(xdp, struct ixgbe_xdp_buff, xdp);
++	if (!ctx->timestamp_valid)
++		return -ENODATA;
++	*timestamp = ixgbe_ptp_rx_xdp_stamp(adapter, ctx->raw_timestamp);
++	return 0;
++}
++
++static const struct xdp_metadata_ops ixgbe_xdp_metadata_ops = {
++	.xmo_rx_timestamp = ixgbe_xdp_rx_timestamp,
++};
+ 
+ static const struct net_device_ops ixgbe_netdev_ops = {
+ 	.ndo_open		= ixgbe_open,
+@@ -10901,6 +10928,7 @@
+ 	}
+ 
+ 	netdev->netdev_ops = &ixgbe_netdev_ops;
++	netdev->xdp_metadata_ops = &ixgbe_xdp_metadata_ops;
+ 	ixgbe_set_ethtool_ops(netdev);
+ 	netdev->watchdog_timeo = 5 * HZ;
+ 	strscpy(netdev->name, pci_name(pdev), sizeof(netdev->name));
+--- a/drivers/net/ethernet/intel/ixgbe/ixgbe_xsk.c
++++ b/drivers/net/ethernet/intel/ixgbe/ixgbe_xsk.c
+@@ -255,9 +255,13 @@
+ 	bool failure = false;
+ 	struct sk_buff *skb;
+ 
++	XSK_CHECK_PRIV_TYPE(struct ixgbe_xdp_buff);
+ 	while (likely(total_rx_packets < budget)) {
+ 		union ixgbe_adv_rx_desc *rx_desc;
+ 		struct ixgbe_rx_buffer *bi;
++		struct ixgbe_xdp_buff *ctx;
++		bool timestamp_valid;
++		u64 raw_timestamp;
+ 		unsigned int size;
+ 
+ 		/* return some buffers to hardware, one at a time is too slow */
+@@ -304,6 +308,20 @@
+ 
+ 		bi->xdp->data_end = bi->xdp->data + size;
+ 		xsk_buff_dma_sync_for_cpu(bi->xdp);
++		ctx = (struct ixgbe_xdp_buff *)bi->xdp;
++		ctx->timestamp_valid = false;
++		ctx->raw_timestamp = 0;
++		if (unlikely(ixgbe_test_staterr(rx_desc, IXGBE_RXD_STAT_TSIP) &&
++			     size >= IXGBE_TS_HDR_LEN)) {
++			__le64 raw;
++
++			memcpy(&raw, bi->xdp->data_end - IXGBE_TS_HDR_LEN,
++			       sizeof(raw));
++			ctx->raw_timestamp = le64_to_cpu(raw);
++			ctx->timestamp_valid = true;
++			bi->xdp->data_end -= IXGBE_TS_HDR_LEN;
++			size -= IXGBE_TS_HDR_LEN;
++		}
+ 		xdp_res = ixgbe_run_xdp_zc(adapter, rx_ring, bi->xdp);
+ 
+ 		if (likely(xdp_res & (IXGBE_XDP_TX | IXGBE_XDP_REDIR))) {
+@@ -333,6 +351,9 @@
+ 			break;
+ 		}
+ 
++		/* Save before returning the private context to its pool. */
++		timestamp_valid = ctx->timestamp_valid;
++		raw_timestamp = ctx->raw_timestamp;
+ 		xsk_buff_free(bi->xdp);
+ 		bi->xdp = NULL;
+ 
+@@ -345,7 +366,20 @@
+ 		total_rx_bytes += skb->len;
+ 		total_rx_packets++;
+ 
+-		ixgbe_process_skb_fields(rx_ring, rx_desc, skb);
++		if (timestamp_valid) {
++			union ixgbe_adv_rx_desc descriptor = *rx_desc;
++
++			/* The trailer was already removed before XDP. Avoid a
++			 * second trim/register read while preserving XDP_PASS stamps.
++			 */
++			descriptor.wb.upper.status_error &=
++				~cpu_to_le32(IXGBE_RXD_STAT_TSIP | IXGBE_RXDADV_STAT_TS);
++			ixgbe_process_skb_fields(rx_ring, &descriptor, skb);
++			skb_hwtstamps(skb)->hwtstamp = ns_to_ktime(
++				ixgbe_ptp_rx_xdp_stamp(adapter, raw_timestamp));
++		} else {
++			ixgbe_process_skb_fields(rx_ring, rx_desc, skb);
++		}
+ 		ixgbe_rx_skb(q_vector, skb);
+ 	}
+ 

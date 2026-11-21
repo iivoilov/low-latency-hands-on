@@ -1,9 +1,35 @@
 # Repeated experiments on separate hosts
 
 This guide uses your own SSH configuration and interface addresses. It does not
-install packages, change NIC settings or reserve CPUs. [Usage](../docs/usage.md)
+install packages or reserve CPUs. The explicitly configured NIC-to-RX root
+session below temporarily changes only a dedicated test NIC and restores its
+state. [Usage](../docs/usage.md)
 covers local playback and the [experiment index](../docs/experiments/README.md)
 describes the measured configurations.
+
+## NIC-to-RX ingestion research
+
+The [core article](../docs/articles/nic-to-rx.md) compares working stock Linux
+UDP sockets, native AF_XDP zero-copy and scalar DPDK in 30 fresh receive trials.
+Its [reproduction guide](../docs/articles/nic-to-rx-reproduction.md) describes
+version-pinned timestamp instrumentation, forward/reverse patch checks, isolated
+builds and the shared protocol. Reviewed [JSON](../docs/articles/nic-to-rx-results.json)
+and [CSV](../docs/articles/nic-to-rx-results.csv) retain individual observations.
+
+`run_rx_comparison.py` drives a shuffled matrix from an operator-owned JSON
+configuration. `rx_path_session.py` is a bounded, explicitly authorized root
+session for a dedicated ixgbe NIC with separate management networking. It owns
+setup, READY gating, diagnostics and restoration. It must match the documented
+PCI/IOMMU topology; do not bypass its guards for a different machine.
+
+The AF_XDP default is `--wakeup need`: spin on RX and call zero-timeout `poll()`
+only when the FILL ring requests a wakeup. Timestamped DPDK capture defaults to
+one packet per receive call. All three probes share CPU accounting from first
+validated packet through receive-loop completion, excluding READY and report I/O.
+The full feed processors remain socket based; these probes validate framing and
+sequence numbers without building L1/L2 state.
+
+## Processor benchmarks
 
 The selected C++ baseline uses SipHash-2-4 with a secret per-book key and no
 bucket-length rejection. Both processors default to a million live orders and

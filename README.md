@@ -10,7 +10,7 @@ slow updates can leave a consumer behind during bursts, even when the average
 looks good. This project measures both typical updates and the slower tail,
 while checking that the resulting market state is correct.
 
-**Latest measured combined variant, 16 November 2026:** across three builds and
+**Latest measured application variant, 16 November 2026:** across three builds and
 two 503-stock workloads, median per-run p50 was **1.35–1.52 µs** and p99.9 was
 **3.57–4.56 µs**, with one million measured updates per run and no detected loss.
 Within a run, p50 is the median and p99.9 covers 99.9% of sampled updates.
@@ -24,7 +24,8 @@ can reverse with message order; and combining two optimizations need not retain
 the benefit of either one. Correctness checks and negative results accompany
 the performance claims.
 
-[Run locally](#build-and-run) · [Measurements](#measured-application-latency) ·
+[Run locally](#build-and-run) · [Application latency](#measured-application-latency) ·
+[Ingest time research](#ingest-time-research-nic-to-rx) ·
 [Experiments](docs/experiments/README.md) · [AI-assisted development](#ai-assisted-development) ·
 [External comparisons](docs/comparisons.md)
 
@@ -55,9 +56,10 @@ The receivers cover [U.S. equities multicast PITCH](docs/pitch-l1.md); the
 synthetic generator exercises a smaller subset. Optional
 [gap retransmission and snapshot recovery](docs/recovery.md) and a
 [market monitor](monitoring/README.md) are implemented in both languages and
-stay disabled in benchmark comparisons. Kernel bypass remains experimental:
-[AF_XDP checks](docs/experiments/2026-11-13-xdp-rx-timing.md) yielded no latency
-samples; DPDK is planned.
+stay disabled in benchmark comparisons. Separate RX probes compare stock Linux
+sockets, native AF_XDP zero-copy and scalar DPDK with NIC hardware timestamps.
+Their [ingest-time results](#ingest-time-research-nic-to-rx) measure reception;
+the full C++/Rust book processors continue to use sockets.
 
 ## Measured application latency
 
@@ -94,19 +96,64 @@ The chart selects the combined variant implemented in current source. The
 [earlier 503-stock table](docs/experiments/2026-11-16-sp500.md) is the pre-change
 control. Historical L2-only timings use a different endpoint and stay separate.
 
-## Where the receive time goes
+## Ingest time research: NIC to RX
 
-![Separate NIC-to-userspace and application timing boundaries](docs/images/receive-boundaries.svg)
+How much time passes between the NIC timestamping a packet and userspace
+receiving it? The [core ingestion article](docs/articles/nic-to-rx.md) compares
+three working receive paths with a common timing contract: hardware RX timestamp
+to the first `CLOCK_MONOTONIC` read after `recvmsg()`, AF_XDP RX-ring acquisition,
+or `rte_eth_rx_burst()`. Each receive operation returns at most one packet.
 
-*The [12 November RX-only probe](docs/experiments/2026-11-12-hardware-rx.md)
-used an EPYC/X550 receiver and a different workload. Each of three captures
-received all 125,024 packets. NIC-to-userspace p50 was 43.2–43.8 µs; p99.9 was
-0.893–1.547 ms. PHC clock-read half-width reached 2.786 µs; physical-wire
-calibration remains unverified. The application ranges are medians per build
-for the [combined variant](docs/experiments/2026-11-16-ring-quantity-ryzen-results.json),
-including ring wait. The studies measure separate intervals on different hosts
-and workloads, using per-packet and per-message samples respectively. They do
-not establish combined NIC-to-L1 latency.*
+**21 November 2026:** 30 fresh trials cover two frozen 503-stock workloads,
+three repetitions and five receive configurations. All have complete target-feed
+counts and hardware timestamps: 128,774 packets and 1,030,205 PITCH messages per
+run, including initialization and controls. These RX-only probes do not update
+an order book. Their per-packet percentiles cannot be added to the per-message
+application percentiles above to obtain NIC-to-L1 latency.
+
+The receiver is a Ryzen 9 9950X with an Intel X550T, Debian 13 / Linux
+6.12.117. The NIC negotiates **1 Gbps full duplex**, despite its 10GbE capability;
+actual offered payload rate is about 9.2 Mbps. All probes use GCC 14.2 O2,
+one hardware RX queue and fixed RX/IRQ/clock-reader placement. AF_XDP uses
+verified native zero-copy with conditional FILL wakeups; the timestamped DPDK
+configuration uses scalar RX. Experimental, reversible ixgbe instrumentation
+exposes bypass timestamps; the socket path uses the stock driver.
+
+The tables show **S1**, medians of three per-run nearest-rank percentiles.
+Latency is **µs**; RX CPU is percent of one core. S2, repetition ranges, process
+CPU, achieved rates and all per-trial data are in the article.
+
+**Baseline: adaptive interrupt moderation for kernel paths; polling for DPDK.**
+
+| Receive path | p50 | p99 | p99.9 | RX CPU | Detected feed loss |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| OS socket | 29.1 | 123.5 | 131.9 | 0.64% | 0 |
+| AF_XDP zero-copy | 26.9 | 118.7 | 128.8 | ~100% | 0 |
+| DPDK scalar RX | 26.0 | 66.0 | 77.9 | ~100% | 0 |
+
+**Tuning experiment: kernel RX interrupt moderation disabled.**
+
+| Receive path | p50 | p99 | p99.9 | RX CPU | Detected feed loss |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| OS socket | 29.0 | 69.4 | 81.8 | 0.66% | 0 |
+| AF_XDP zero-copy | 26.8 | 66.9 | 79.5 | ~100% | 0 |
+
+At this load, disabling moderation brings socket and AF_XDP tails close to the
+DPDK result. The blocking socket RX thread uses much less CPU than the polling
+receivers. RX/process accounting excludes IRQ/softirq work on other CPUs, so
+it is not total machine CPU cost. Clock-read half-width reaches 2.385 µs;
+the few-microsecond median gaps do not isolate an API advantage.
+
+Zero detected target-feed loss does not qualify an error-free link: diagnostics
+record six interface-wide kernel RX length errors and one DPDK RX error, with
+unestablished cause. Exact physical-wire calibration, maximum throughput and
+NIC-to-L1 remain unmeasured. These are configuration/workload results rather
+than a universal API ranking.
+
+[Read the article](docs/articles/nic-to-rx.md) ·
+[Reproduction and reversible patches](docs/articles/nic-to-rx-reproduction.md) ·
+[Per-trial JSON](docs/articles/nic-to-rx-results.json) ·
+[CSV](docs/articles/nic-to-rx-results.csv)
 
 ## Experiments that changed the interpretation
 

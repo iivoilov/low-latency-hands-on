@@ -19,9 +19,12 @@ from pathlib import Path
 sys.path.insert(0,str(Path(sys.argv[1])/'benchmark'))
 from hwtstamp_session import configuration,phc_index
 bond=sys.argv[2]
-active=(Path('/sys/class/net')/bond/'bonding/active_slave').read_text().strip()
-members=(Path('/sys/class/net')/bond/'bonding/slaves').read_text().split()
+parent=Path('/sys/class/net')/bond
+is_bond=(parent/'bonding/active_slave').exists()
+active=(parent/'bonding/active_slave').read_text().strip() if is_bond else bond
+members=(parent/'bonding/slaves').read_text().split() if is_bond else []
 print(json.dumps({'active_slave':active,'members':members,
+ 'is_bond':is_bond,
  'active_phc':'/dev/ptp'+str(phc_index(active)),
  'configuration':{n:configuration(n) for n in [bond,*members]}}))
 '''
@@ -30,22 +33,29 @@ print(json.dumps({'active_slave':active,'members':members,
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('receiver-host', 'sender-host', 'receiver-root', 'sender-root',
-                 'receiver-interface', 'sender-interface', 'receiver-build', 'sender-build', 'bond'):
+                 'receiver-interface', 'sender-interface', 'receiver-build', 'sender-build'):
         parser.add_argument('--' + name, required=True)
+    device = parser.add_mutually_exclusive_group(required=True)
+    device.add_argument('--device', dest='device', help='Physical receiver interface')
+    device.add_argument('--bond', dest='device', help='Receiver bond (legacy spelling)')
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument('--phc')
     mode.add_argument('--software-only', action='store_true')
     parser.add_argument('--rx-cpu', type=int, default=2)
     parser.add_argument('--calibration-cpu', type=int, default=15)
+    parser.add_argument('--port', type=int, default=0,
+                        help='UDP destination port; 0 selects an ephemeral port')
     parser.add_argument('--profile', type=Path, required=True)
     parser.add_argument('--repeats', type=int, default=1)
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
     if args.profile.is_absolute() or '..' in args.profile.parts or args.repeats < 1:
         parser.error('Need a relative profile and positive repeat count')
+    if not 0 <= args.port <= 65535:
+        parser.error('Port must be in 0..65535')
     if not all(re.fullmatch(r'[A-Za-z0-9_-]+', n) for n in
-               (args.output.name, args.receiver_build, args.sender_build, args.bond)):
-        parser.error('Use simple build, bond and output directory names')
+               (args.output.name, args.receiver_build, args.sender_build, args.device)):
+        parser.error('Use simple build, device and output directory names')
     args.output.mkdir(parents=True, exist_ok=False)
     receiver_root, sender_root = PurePosixPath(args.receiver_root), PurePosixPath(args.sender_root)
     workload = json.loads(args.profile.with_suffix('.json').read_text())
@@ -69,16 +79,18 @@ def main():
         name = f'r{repeat:02d}'
         prefix = args.output / name
         remote_prefix = remote_dir / name
-        state = json.loads(remote(args.receiver_host, ['python3', '-c', STATE, receiver_root, args.bond]))
+        state = json.loads(remote(args.receiver_host, ['python3', '-c', STATE, receiver_root, args.device]))
         if not args.software_only and (state['active_phc'] != args.phc or
                 state['configuration'][state['active_slave']]['rx_filter'] != 1):
             raise RuntimeError('Active PHC/configuration does not match requested hardware capture')
         record = {'repeat': repeat, 'before': state, 'valid': False}
         command = ['timeout', '--signal=TERM', str(timeout) + 's', probe,
-                   '--interface', args.receiver_interface, '--port', '0', '--bond', args.bond,
+                   '--interface', args.receiver_interface, '--port', str(args.port),
                    '--packets', str(workload['packets']), '--rx-cpu', str(args.rx_cpu),
                    '--calibration-cpu', str(args.calibration_cpu), '--output-prefix', remote_prefix]
         command += ['--software-only'] if args.software_only else ['--phc', args.phc]
+        if state['is_bond']:
+            command += ['--bond', args.device]
         record['receiver_command'] = list(map(str, command))
         receiver = subprocess.Popen(ssh(args.receiver_host, command), stdout=subprocess.PIPE,
                                     stderr=subprocess.PIPE, text=True)
@@ -113,7 +125,7 @@ def main():
                 stdout, stderr = receiver.communicate()
             Path(str(prefix) + '-receiver.txt').write_text(ready + stdout)
             Path(str(prefix) + '-receiver.stderr.txt').write_text(stderr)
-            record['after'] = json.loads(remote(args.receiver_host, ['python3', '-c', STATE, receiver_root, args.bond]))
+            record['after'] = json.loads(remote(args.receiver_host, ['python3', '-c', STATE, receiver_root, args.device]))
             if record['before'] != record['after']:
                 record['valid'] = False
                 record['state_changed'] = True

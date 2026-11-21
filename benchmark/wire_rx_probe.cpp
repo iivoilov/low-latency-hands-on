@@ -1,5 +1,6 @@
 // Linux UDP timestamp probe. Hardware clocks are read-only and never adjusted.
 #include "cli.hpp"
+#include "rx_benchmark.hpp"
 #include "low_latency/processor.hpp"
 #include <linux/errqueue.h>
 #include <linux/net_tstamp.h>
@@ -48,7 +49,7 @@ struct Fd {
     Fd(const Fd&) = delete;
 };
 struct Options {
-    std::string interface = "127.0.0.1", group = "239.255.0.1", phc, bond, prefix;
+    std::string interface = "127.0.0.1", group = "239.255.0.1", phc, bond, prefix, release_file;
     unsigned port = 0, packets = 125024, rx_cpu = 2, calibration_cpu = 15;
     bool software_only = false;
 };
@@ -57,7 +58,7 @@ Options options(int argc, char** argv) {
     for (int i = 1; i < argc; ++i) {
         std::string key = argv[i];
         if (key == "--help") {
-            std::cout << "wire_rx_probe --output-prefix PATH [--interface IPv4] [--group IPv4] [--port N] [--packets N] [--phc /dev/ptpN | --software-only] [--bond bond0] [--rx-cpu N] [--calibration-cpu N]\n";
+            std::cout << "wire_rx_probe --output-prefix PATH [--interface IPv4] [--group IPv4] [--port N] [--packets N] [--phc /dev/ptpN | --software-only] [--bond bond0] [--rx-cpu N] [--calibration-cpu N] [--release-file PATH]\n";
             std::exit(0);
         }
         if (key == "--software-only") { o.software_only = true; continue; }
@@ -68,6 +69,7 @@ Options options(int argc, char** argv) {
         else if (key == "--phc") { o.phc = v; }
         else if (key == "--bond") { o.bond = v; }
         else if (key == "--output-prefix") { o.prefix = v; }
+        else if (key == "--release-file") { o.release_file = v; }
         else if (key == "--port") { o.port = static_cast<unsigned>(low_latency::cli::integer(key, v, 65535)); }
         else if (key == "--packets") { o.packets = static_cast<unsigned>(low_latency::cli::integer(key, v, 20'000'000)); }
         else if (key == "--rx-cpu" || key == "--calibration-cpu") {
@@ -81,6 +83,7 @@ Options options(int argc, char** argv) {
     for (const auto* suffix : {"-packets.csv", "-clocks.csv", "-capture.json"}) {
         if (std::filesystem::exists(o.prefix + suffix)) { throw std::runtime_error("Output already exists"); }
     }
+    if (!o.release_file.empty() && std::filesystem::exists(o.release_file)) { throw std::runtime_error("Release file already exists"); }
     return o;
 }
 std::string active_slave(const std::string& bond) {
@@ -156,8 +159,9 @@ int run(const Options& o) {
                 while (!token.stop_requested()) {
                     for (unsigned i = 0; i < 10 && !stop.load(std::memory_order_relaxed) && !token.stop_requested(); ++i) { std::this_thread::sleep_for(std::chrono::milliseconds(10)); }
                     if (active_slave(o.bond) != initial_slave) { throw std::runtime_error("Bond active slave changed during capture"); }
+                    const bool finishing = stop.load(std::memory_order_acquire);
                     anchors.push_back(sample_clock(clock));
-                    if (stop.load(std::memory_order_relaxed)) { break; }
+                    if (finishing) { break; }
                 }
             } catch (const std::exception& failure) {
                 if (!announced) { ready.set_exception(std::current_exception()); }
@@ -166,6 +170,7 @@ int run(const Options& o) {
         });
         initial.get();
     }
+    RxCpuUsage cpu_usage;
     pin(o.rx_cpu);
     std::cout << "READY port=" << ntohs(local.sin_port) << " mode=" << (o.software_only ? "software" : "hardware") << std::endl;
     std::uint64_t sequence_errors = 0, missing_messages = 0, pitch_messages = 0;
@@ -213,13 +218,15 @@ int run(const Options& o) {
             }
             if (sequence == 0) { throw std::runtime_error("Invalid sequence zero"); }
             expected = low_latency::advance_sequence(sequence, static_cast<std::uint8_t>(count));
+            if (stamps.empty()) { cpu_usage.start(); }
             pitch_messages += count;
             hardware_count += hw != 0; software_count += sw != 0;
             stamps.push_back({user_mono, user_real, mono_after_real, hw, sw, sequence, count, static_cast<unsigned>(bytes)});
             if (count == 0) { break; } // Generated play files end with a heartbeat.
         }
     } catch (const std::exception& e) { error = e.what(); }
-    stop.store(true, std::memory_order_relaxed);
+    cpu_usage.finish();
+    stop.store(true, std::memory_order_release);
     if (calibrator.joinable()) { calibrator.join(); }
     if (error.empty() && !calibration_error.empty()) { error = calibration_error; }
     const auto final_slave = active_slave(o.bond);
@@ -241,6 +248,12 @@ int run(const Options& o) {
     packets.close(); clocks.close(); report.close();
     if (!packets || !clocks || !report) { throw std::runtime_error("Writing capture failed"); }
     std::cout << "packets=" << stamps.size() << " hardware_timestamps=" << hardware_count << " software_timestamps=" << software_count << " valid=" << valid << '\n';
+    rx_wait_for_release(o.release_file, [] { return interrupted.load(std::memory_order_relaxed); });
+    std::cout << "{\"receive_valid\":" << (valid ? "true" : "false") << ",\"packets\":" << stamps.size()
+              << ",\"pitch_messages\":" << pitch_messages << ",\"hardware_timestamps\":" << hardware_count
+              << ",\"sequence_errors\":" << sequence_errors << ",\"rx_dropped\":" << dropped;
+    cpu_usage.write_json(std::cout);
+    std::cout << "}\n";
     return valid ? 0 : 1;
 }
 }

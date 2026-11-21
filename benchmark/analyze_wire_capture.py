@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Convert captured PHC timestamps to MONOTONIC using bracketing samples."""
+"""Map captured device timestamps to MONOTONIC using bracketing samples."""
 import argparse
 import bisect
 import csv
@@ -94,7 +94,8 @@ def analyze(prefix):
         residuals = mapping.residuals()
         output.update(hardware_to_user_ns=summary(wire), hardware_to_kernel_ns=summary(kernel))
         output['hardware_mapping'] = {
-            'method': 'piecewise-linear midpoint of minimum-width MONOTONIC/PHC/MONOTONIC brackets (25 candidates)',
+            'method': 'piecewise-linear midpoint of minimum-width MONOTONIC/device-clock/MONOTONIC brackets (25 candidates)',
+            'clock_domain': capture.get('clock_domain', 'PHC nanoseconds'),
             'anchors': len(mapping.anchors), 'read_half_width_ns': summary([a[2] for a in mapping.anchors]),
             'interpolated_half_width_ns': summary(uncertainties),
             'leave_one_out_residual_abs_ns': summary([abs(v) for v in residuals]),

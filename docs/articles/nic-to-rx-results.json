@@ -1,0 +1,1901 @@
+{
+  "date": "2026-11-21",
+  "metric": "NIC hardware RX timestamp to userspace CLOCK_MONOTONIC",
+  "units": "microseconds unless named otherwise",
+  "aggregation": "Median of per-run nearest-rank percentiles; no pooling of profiles",
+  "planned_trials": 30,
+  "attempted_trials": 30,
+  "qualified_trials": 30,
+  "sender_binary_sha256": "5b99e53fd277ef2455de8f6c9a8ce16f579402853714d57b8985a4aba87db435",
+  "workloads": {
+    "S2": {
+      "format_version": 3,
+      "source": "synthetic_l2",
+      "rate_basis": "pitch_udp_payload_bits",
+      "background_mbps": 8,
+      "burst_mbps": 20,
+      "burst_ms": 25,
+      "burst_every_ms": 250,
+      "updates": 1000000,
+      "initialization_messages": 30180,
+      "pitch_messages": 1030205,
+      "packets": 128774,
+      "payload_bytes": 26710546,
+      "duration_ns": 23223046000,
+      "finite_average_mbps": 9.20139278887016,
+      "levels_per_side": 10,
+      "orders_per_level": 3,
+      "events_per_packet": 8,
+      "unit": 1,
+      "seed": 44,
+      "symbol_count": 503
+    },
+    "S1": {
+      "format_version": 3,
+      "source": "synthetic_l2",
+      "rate_basis": "pitch_udp_payload_bits",
+      "background_mbps": 8,
+      "burst_mbps": 20,
+      "burst_ms": 10,
+      "burst_every_ms": 100,
+      "updates": 1000000,
+      "initialization_messages": 30180,
+      "pitch_messages": 1030205,
+      "packets": 128774,
+      "payload_bytes": 26710546,
+      "duration_ns": 23215546000,
+      "finite_average_mbps": 9.20436538516044,
+      "levels_per_side": 10,
+      "orders_per_level": 3,
+      "events_per_packet": 8,
+      "unit": 1,
+      "seed": 44,
+      "symbol_count": 503
+    }
+  },
+  "identities": {
+    "sources": {
+      "CMakeLists.txt": "090b3e5b557e60ef2f7f65677b0c3d31218cfd5b5ac012822fdbbc04df3dab4a",
+      "benchmark/af_xdp_rx_probe.cpp": "df304cbba5fdee1a55e506ca12ac6fcaaf216d4b9dc00875f8b78e85c518f27e",
+      "benchmark/dpdk_rx_probe.cpp": "fe15a9620f39f5d2db353ab63b854d7161d5e1756edd37640fc13267a4f4633b",
+      "benchmark/wire_rx_probe.cpp": "0445b8376b67f9c85e09c1aaeeef0922c8d4804ec54e317bc191d19cd85328d4",
+      "benchmark/rx_clock_capture.hpp": "1d7991edd1d9b2e6f5454f2fe28377b40e78e6cb129a5457b4fa731103527684",
+      "benchmark/rx_benchmark.hpp": "09c0b2740a1ba67cfc719bccba58426c01bdd54cb09a9587b1ac53f12b5102dd",
+      "benchmark/xdp_redirect.bpf.c": "857af0e142165459018e36e2ab8a38a027de4a1eeab2bffc81fb089bdc9451c8",
+      "benchmark/test_rx_clock_capture.cpp": "006e1e23bdf7dcd6669514580cf4d5895be206a0587a2d9764e745f4e2dd2039",
+      "benchmark/rx_path_session.py": "55ba5358bb3b12d32e88d6a49489177b11bb7eb7e1be6ad743ce4336e1827d89",
+      "benchmark/run_rx_comparison.py": "e71cccba88bb6d9c38638227f0d728c3558cdf1ae79a798279459993050b6661",
+      "benchmark/hwtstamp_session.py": "b8d5d92ce74195e6d18b91c45a718bfe1c3db30913d8f8590c2daf3ba493306f",
+      "benchmark/analyze_wire_capture.py": "9e8b1774c50c91db5927ff7e2af898e83c6caa285c16b123cc3a0e4cecc55663"
+    },
+    "binaries": {
+      "wire_rx_probe": "b6bfb178a0cea5c322caead4d74ac21bdf2cece8d9b168878fd02c2543dd7bf7",
+      "af_xdp_rx_probe": "dcf18882a463ec8634f20e99c31b20b76f0cec7e51106103931f3731b3aca835",
+      "dpdk_rx_probe": "dfcc3677f1467495d6a8ba50554b03a04df5ee2bf83dc9a3f2a9eb57129e8c37",
+      "xdp_redirect.bpf.o": "57fe6352d5c2dc8d0cd4035447ebfc3220056d8cab546c2032c3f81069248d26"
+    },
+    "source_archives": {
+      "linux-source-6.12_6.12.117-1_all.deb": "9141325315c7f1eca682113d185a8c77c82814aa6e32f7e127e61d6106403835",
+      "linux-source-6.12.tar.xz": "3b8ee8eaec6ff5e1661343ff73ac04ce59d020f552f29543c02f571960d75345",
+      "dpdk-24.11.8.tar.xz": "f3dbfac841b2db8e53a97d68a5e14ebc943327a955f0afb97f8c14f544fbc4aa"
+    },
+    "patch_sha256": {
+      "benchmark/patches/ixgbe-6.12.117-xdp-rx-timestamp.patch": "1c1f5175f2ce93b603199b084e336801a632661ff1c9a298a2cf948711082948",
+      "benchmark/patches/dpdk-24.11.8-ixgbe-rx-timestamp.patch": "b20f2528f8d9bfd80714d985b7a04b3ecde34764652a476c24b6aa06909d3886",
+      "benchmark/patches/dpdk-24.11.8-meson-ixgbe-base.patch": "68047326296dfe7142a0d144ba13b36978b3a4d5c1e334f4f9e53fc5908fc8bf"
+    },
+    "drivers": {
+      "ixgbe_module_sha256": "129a192c1e6eb98f640770adff7f3f3d0cd0612e48db114e3628edbe24cb97c9",
+      "ixgbe_module_version": "6.12.117-xdp-rxstamp1",
+      "ixgbe_pmd_sha256": "e93e21376180f3ae83c73fc5386d3ce4de14e846a42d872734069da9a9ea7dce",
+      "dpdk_version": "24.11.8",
+      "linux_source_version": "6.12.117-1"
+    },
+    "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+    "compiler_flags": [
+      "-O2",
+      "-DNDEBUG",
+      "-march=corei7"
+    ],
+    "libraries": {
+      "libxdp": "1.5.4",
+      "libbpf": "1.5.0",
+      "libdpdk": "24.11.8"
+    },
+    "protocol": {
+      "rx_cpu": 2,
+      "kernel_irq_cpu": 3,
+      "calibration_cpu": 15,
+      "rx_queues": 1,
+      "rx_descriptors": 512,
+      "packets_per_receive": 1,
+      "rounds": 3,
+      "shuffle_seed": 20261121,
+      "sender_pacing": "spin",
+      "sender_affinity": "inherited, unpinned",
+      "link_mbps": 1000,
+      "mtu": 1500
+    }
+  },
+  "summary": [
+    {
+      "variant": "af-xdp-adaptive",
+      "profile": "S1",
+      "attempts": 3,
+      "qualified": 3,
+      "p50_us": 26.949944262488245,
+      "p50_us_range": [
+        26.947966541077108,
+        26.95409709974719
+      ],
+      "p99_us": 118.67926611207157,
+      "p99_us_range": [
+        118.55151774640798,
+        118.71104157055994
+      ],
+      "p99_9_us": 128.7934324266277,
+      "p99_9_us_range": [
+        128.600746692753,
+        128.87110673581455
+      ],
+      "rx_cpu_percent": 99.99608414996727,
+      "rx_cpu_percent_range": [
+        99.99595385502647,
+        99.99615783417259
+      ],
+      "process_cpu_percent": 100.16651271639809,
+      "process_cpu_percent_range": [
+        100.16477789927013,
+        100.16725507857787
+      ],
+      "max_clock_read_half_width_us": 2.385,
+      "max_interpolated_half_width_us": 2.3849989016376827,
+      "max_interpolation_residual_us": 0.04309242528001312
+    },
+    {
+      "variant": "af-xdp-adaptive",
+      "profile": "S2",
+      "attempts": 3,
+      "qualified": 3,
+      "p50_us": 26.952828890674066,
+      "p50_us_range": [
+        26.946483607420234,
+        26.969667694875085
+      ],
+      "p99_us": 118.71274550504515,
+      "p99_us_range": [
+        118.64149276137206,
+        118.79935875636225
+      ],
+      "p99_9_us": 128.82180489044862,
+      "p99_9_us_range": [
+        128.6459863704039,
+        128.94103867975224
+      ],
+      "rx_cpu_percent": 99.99612281156786,
+      "rx_cpu_percent_range": [
+        99.99576355565262,
+        99.99623474568345
+      ],
+      "process_cpu_percent": 100.16581526060948,
+      "process_cpu_percent_range": [
+        100.16427029134398,
+        100.1685622380308
+      ],
+      "max_clock_read_half_width_us": 2.38,
+      "max_interpolated_half_width_us": 2.3800000000000003,
+      "max_interpolation_residual_us": 0.04694036057618587
+    },
+    {
+      "variant": "af-xdp-unmoderated",
+      "profile": "S1",
+      "attempts": 3,
+      "qualified": 3,
+      "p50_us": 26.849331629996655,
+      "p50_us_range": [
+        26.84765065953741,
+        26.87017552602506
+      ],
+      "p99_us": 66.93878644630338,
+      "p99_us_range": [
+        66.89384205000718,
+        66.95057065975939
+      ],
+      "p99_9_us": 79.45291536660932,
+      "p99_9_us_range": [
+        79.43801850350776,
+        79.47740270387983
+      ],
+      "rx_cpu_percent": 99.99601059350398,
+      "rx_cpu_percent_range": [
+        99.99594676778132,
+        99.9960853667746
+      ],
+      "process_cpu_percent": 100.16331504099374,
+      "process_cpu_percent_range": [
+        100.16320057122014,
+        100.16424713385489
+      ],
+      "max_clock_read_half_width_us": 2.385,
+      "max_interpolated_half_width_us": 2.384999413529548,
+      "max_interpolation_residual_us": 0.04139962992085031
+    },
+    {
+      "variant": "af-xdp-unmoderated",
+      "profile": "S2",
+      "attempts": 3,
+      "qualified": 3,
+      "p50_us": 26.863107846043956,
+      "p50_us_range": [
+        26.857049737698716,
+        26.88144459695779
+      ],
+      "p99_us": 66.8970700849342,
+      "p99_us_range": [
+        66.60927282012426,
+        68.06725754722913
+      ],
+      "p99_9_us": 79.50930155717063,
+      "p99_9_us_range": [
+        79.31691304372887,
+        79.51586964640123
+      ],
+      "rx_cpu_percent": 99.99600585658348,
+      "rx_cpu_percent_range": [
+        99.99592181196242,
+        99.99658262475876
+      ],
+      "process_cpu_percent": 100.1651277134278,
+      "process_cpu_percent_range": [
+        100.16468573759438,
+        100.16526253698115
+      ],
+      "max_clock_read_half_width_us": 2.3805,
+      "max_interpolated_half_width_us": 2.3804934374372078,
+      "max_interpolation_residual_us": 0.04263806391062565
+    },
+    {
+      "variant": "dpdk-poll",
+      "profile": "S1",
+      "attempts": 3,
+      "qualified": 3,
+      "p50_us": 25.989595603515635,
+      "p50_us_range": [
+        25.987631453763363,
+        25.996314131899783
+      ],
+      "p99_us": 66.02687849421292,
+      "p99_us_range": [
+        66.0222260487091,
+        66.27284210951997
+      ],
+      "p99_9_us": 77.90316837627078,
+      "p99_9_us_range": [
+        77.69292818333689,
+        78.04971913640509
+      ],
+      "rx_cpu_percent": 99.99517579534823,
+      "rx_cpu_percent_range": [
+        99.99343415023114,
+        99.99518917726739
+      ],
+      "process_cpu_percent": 100.16287774996371,
+      "process_cpu_percent_range": [
+        100.16126505167178,
+        100.16383483581671
+      ],
+      "max_clock_read_half_width_us": 2.325,
+      "max_interpolated_half_width_us": 2.3200000000000003,
+      "max_interpolation_residual_us": 0.026175424912874064
+    },
+    {
+      "variant": "dpdk-poll",
+      "profile": "S2",
+      "attempts": 3,
+      "qualified": 3,
+      "p50_us": 25.975707718973254,
+      "p50_us_range": [
+        25.960330439460957,
+        25.994106331122094
+      ],
+      "p99_us": 66.07098570662173,
+      "p99_us_range": [
+        65.34937124805478,
+        66.33356097671236
+      ],
+      "p99_9_us": 77.85952185632816,
+      "p99_9_us_range": [
+        77.81146781453924,
+        78.13630522266273
+      ],
+      "rx_cpu_percent": 99.99356788996847,
+      "rx_cpu_percent_range": [
+        99.99316684642719,
+        99.99517182181573
+      ],
+      "process_cpu_percent": 100.16121800137722,
+      "process_cpu_percent_range": [
+        100.15978562215625,
+        100.16128379591197
+      ],
+      "max_clock_read_half_width_us": 2.32,
+      "max_interpolated_half_width_us": 2.3200000000000003,
+      "max_interpolation_residual_us": 0.02217790490667221
+    },
+    {
+      "variant": "os-adaptive",
+      "profile": "S1",
+      "attempts": 3,
+      "qualified": 3,
+      "p50_us": 29.140557838319786,
+      "p50_us_range": [
+        29.139937079966483,
+        29.162194560399577
+      ],
+      "p99_us": 123.52468238422297,
+      "p99_us_range": [
+        123.29186443050104,
+        123.61801165919191
+      ],
+      "p99_9_us": 131.9378203250408,
+      "p99_9_us_range": [
+        131.74939162234693,
+        132.49491574520852
+      ],
+      "rx_cpu_percent": 0.6398918567736147,
+      "rx_cpu_percent_range": [
+        0.638284261904567,
+        0.6419913243220962
+      ],
+      "process_cpu_percent": 0.9383531503620182,
+      "process_cpu_percent_range": [
+        0.9369829944799262,
+        0.9436190445177011
+      ],
+      "max_clock_read_half_width_us": 2.385,
+      "max_interpolated_half_width_us": 2.3849993964666094,
+      "max_interpolation_residual_us": 0.0464059907310218
+    },
+    {
+      "variant": "os-adaptive",
+      "profile": "S2",
+      "attempts": 3,
+      "qualified": 3,
+      "p50_us": 29.17599210193987,
+      "p50_us_range": [
+        29.155678212262544,
+        29.178822444296763
+      ],
+      "p99_us": 123.64710701736547,
+      "p99_us_range": [
+        123.44706698240354,
+        123.6495478038453
+      ],
+      "p99_9_us": 132.21009368664204,
+      "p99_9_us_range": [
+        132.05279105928489,
+        133.83734093823085
+      ],
+      "rx_cpu_percent": 0.649071262124254,
+      "rx_cpu_percent_range": [
+        0.6444404502136063,
+        0.6493878053475096
+      ],
+      "process_cpu_percent": 0.9506662926917094,
+      "process_cpu_percent_range": [
+        0.9488096753616957,
+        0.9531912753816983
+      ],
+      "max_clock_read_half_width_us": 2.385,
+      "max_interpolated_half_width_us": 2.3849999814474114,
+      "max_interpolation_residual_us": 0.03866985592190099
+    },
+    {
+      "variant": "os-unmoderated",
+      "profile": "S1",
+      "attempts": 3,
+      "qualified": 3,
+      "p50_us": 29.021620014406846,
+      "p50_us_range": [
+        29.016022072906004,
+        29.026251294175882
+      ],
+      "p99_us": 69.394587312932,
+      "p99_us_range": [
+        69.15355108035499,
+        69.71910784971548
+      ],
+      "p99_9_us": 81.76822931775565,
+      "p99_9_us_range": [
+        81.61349960032494,
+        81.79220023206906
+      ],
+      "rx_cpu_percent": 0.6598883258126251,
+      "rx_cpu_percent_range": [
+        0.658932177743349,
+        0.6669500606334592
+      ],
+      "process_cpu_percent": 0.9622643297326099,
+      "process_cpu_percent_range": [
+        0.9543722702147471,
+        0.9726493115756772
+      ],
+      "max_clock_read_half_width_us": 2.385,
+      "max_interpolated_half_width_us": 2.3849997176332116,
+      "max_interpolation_residual_us": 0.0412205207882846
+    },
+    {
+      "variant": "os-unmoderated",
+      "profile": "S2",
+      "attempts": 3,
+      "qualified": 3,
+      "p50_us": 29.009272491858336,
+      "p50_us_range": [
+        28.997647401087008,
+        29.01799959152213
+      ],
+      "p99_us": 69.40443788784405,
+      "p99_us_range": [
+        68.8846191427806,
+        69.53717607894973
+      ],
+      "p99_9_us": 81.73400280267076,
+      "p99_9_us_range": [
+        81.70501765117604,
+        81.76915088939091
+      ],
+      "rx_cpu_percent": 0.6623521084104532,
+      "rx_cpu_percent_range": [
+        0.6618914283324054,
+        0.6625226873850557
+      ],
+      "process_cpu_percent": 0.9434461094819434,
+      "process_cpu_percent_range": [
+        0.8307572161819198,
+        0.962984468809522
+      ],
+      "max_clock_read_half_width_us": 2.385,
+      "max_interpolated_half_width_us": 2.3849998959945267,
+      "max_interpolation_residual_us": 0.043357181770434634
+    }
+  ],
+  "trials": [
+    {
+      "name": "r01-os-adaptive-S2",
+      "round": 1,
+      "variant": "os-adaptive",
+      "path": "os",
+      "profile": "S2",
+      "qualified": true,
+      "pcap_sha256": "9eeb7b2b9c19144254d09263d6c2b5b48739fcc73b49f6acdf1ac21fe39b960f",
+      "expected_packets": 128774,
+      "nic_error_deltas": {},
+      "receive_diagnostics": {
+        "rx_voluntary_switches": 123193,
+        "rx_involuntary_switches": 0
+      },
+      "restore_verified": true,
+      "packets": 128774,
+      "pitch_messages": 1030205,
+      "hardware_timestamps": 128774,
+      "sequence_errors": 0,
+      "packet_count_shortfall": 0,
+      "receive_drop_counters": {
+        "rx_dropped": 0
+      },
+      "p50_us": 29.17599210193987,
+      "p99_us": 123.64710701736547,
+      "p99_9_us": 133.83734093823085,
+      "max_us": 446.93043742664366,
+      "max_clock_read_half_width_us": 2.38,
+      "max_interpolated_half_width_us": 2.3800000000000003,
+      "max_interpolation_residual_us": 0.03854626412544724,
+      "clock_diagnostics": {
+        "missing_hardware_timestamps": 0,
+        "outside_calibration_interval": 0,
+        "negative_latency_estimates": 0,
+        "negative_beyond_bracket": 0
+      },
+      "rx_cpu_percent": 0.649071262124254,
+      "process_cpu_percent": 0.9488096753616957,
+      "actual_mbps": 9.18952,
+      "schedule_slip_ns": 30005439.0,
+      "max_lateness_ns": 802405.0
+    },
+    {
+      "name": "r01-af-xdp-adaptive-S2",
+      "round": 1,
+      "variant": "af-xdp-adaptive",
+      "path": "af_xdp",
+      "profile": "S2",
+      "qualified": true,
+      "pcap_sha256": "9eeb7b2b9c19144254d09263d6c2b5b48739fcc73b49f6acdf1ac21fe39b960f",
+      "expected_packets": 128774,
+      "nic_error_deltas": {},
+      "receive_diagnostics": {
+        "zerocopy": true,
+        "wakeup": "need",
+        "batch_limit": 1,
+        "frames": 4096,
+        "poll_calls": 0,
+        "required_wakeups": 0,
+        "max_rx_pending": 3,
+        "min_fill_available": 3583,
+        "rx_voluntary_switches": 0,
+        "rx_involuntary_switches": 201
+      },
+      "restore_verified": true,
+      "packets": 128774,
+      "pitch_messages": 1030205,
+      "hardware_timestamps": 128774,
+      "sequence_errors": 0,
+      "packet_count_shortfall": 0,
+      "receive_drop_counters": {
+        "rx_dropped": 0,
+        "rx_invalid_descs": 0,
+        "rx_ring_full": 0,
+        "rx_fill_ring_empty_descs": 0
+      },
+      "p50_us": 26.952828890674066,
+      "p99_us": 118.79935875636225,
+      "p99_9_us": 128.6459863704039,
+      "max_us": 152.29714902856506,
+      "max_clock_read_half_width_us": 2.38,
+      "max_interpolated_half_width_us": 2.3800000000000003,
+      "max_interpolation_residual_us": 0.04694036057618587,
+      "clock_diagnostics": {
+        "missing_hardware_timestamps": 0,
+        "outside_calibration_interval": 0,
+        "negative_latency_estimates": 0,
+        "negative_beyond_bracket": 0
+      },
+      "rx_cpu_percent": 99.99623474568345,
+      "process_cpu_percent": 100.16427029134398,
+      "actual_mbps": 9.19402,
+      "schedule_slip_ns": 18608255.0,
+      "max_lateness_ns": 356136.0
+    },
+    {
+      "name": "r01-dpdk-poll-S2",
+      "round": 1,
+      "variant": "dpdk-poll",
+      "path": "dpdk",
+      "profile": "S2",
+      "qualified": true,
+      "pcap_sha256": "9eeb7b2b9c19144254d09263d6c2b5b48739fcc73b49f6acdf1ac21fe39b960f",
+      "expected_packets": 128774,
+      "nic_error_deltas": {},
+      "receive_diagnostics": {
+        "rx_burst_size": 1,
+        "timestamp_offload_advertised": true,
+        "rx_voluntary_switches": 0,
+        "rx_involuntary_switches": 263
+      },
+      "restore_verified": true,
+      "packets": 128774,
+      "pitch_messages": 1030205,
+      "hardware_timestamps": 128774,
+      "sequence_errors": 0,
+      "packet_count_shortfall": 0,
+      "receive_drop_counters": {
+        "imissed": 0,
+        "ierrors": 0,
+        "rx_nombuf": 0
+      },
+      "p50_us": 25.975707718973254,
+      "p99_us": 66.07098570662173,
+      "p99_9_us": 77.81146781453924,
+      "max_us": 135.28357968215738,
+      "max_clock_read_half_width_us": 2.32,
+      "max_interpolated_half_width_us": 2.3200000000000003,
+      "max_interpolation_residual_us": 0.019971815020898474,
+      "clock_diagnostics": {
+        "missing_hardware_timestamps": 0,
+        "outside_calibration_interval": 0,
+        "negative_latency_estimates": 0,
+        "negative_beyond_bracket": 0
+      },
+      "rx_cpu_percent": 99.99316684642719,
+      "process_cpu_percent": 100.16128379591197,
+      "actual_mbps": 9.19307,
+      "schedule_slip_ns": 21016267.0,
+      "max_lateness_ns": 531701.0
+    },
+    {
+      "name": "r01-os-unmoderated-S1",
+      "round": 1,
+      "variant": "os-unmoderated",
+      "path": "os",
+      "profile": "S1",
+      "qualified": true,
+      "pcap_sha256": "29a3dbdc32f47e60cc391683c1393117b527364c12ae77b0eda733c7d06a2596",
+      "expected_packets": 128774,
+      "nic_error_deltas": {},
+      "receive_diagnostics": {
+        "rx_voluntary_switches": 128692,
+        "rx_involuntary_switches": 0
+      },
+      "restore_verified": true,
+      "packets": 128774,
+      "pitch_messages": 1030205,
+      "hardware_timestamps": 128774,
+      "sequence_errors": 0,
+      "packet_count_shortfall": 0,
+      "receive_drop_counters": {
+        "rx_dropped": 0
+      },
+      "p50_us": 29.021620014406846,
+      "p99_us": 69.394587312932,
+      "p99_9_us": 81.79220023206906,
+      "max_us": 375.51305010679135,
+      "max_clock_read_half_width_us": 2.385,
+      "max_interpolated_half_width_us": 2.3849997176332116,
+      "max_interpolation_residual_us": 0.03709374313754767,
+      "clock_diagnostics": {
+        "missing_hardware_timestamps": 0,
+        "outside_calibration_interval": 0,
+        "negative_latency_estimates": 0,
+        "negative_beyond_bracket": 0
+      },
+      "rx_cpu_percent": 0.6669500606334592,
+      "process_cpu_percent": 0.9726493115756772,
+      "actual_mbps": 9.19535,
+      "schedule_slip_ns": 22762117.0,
+      "max_lateness_ns": 575973.0
+    },
+    {
+      "name": "r01-os-adaptive-S1",
+      "round": 1,
+      "variant": "os-adaptive",
+      "path": "os",
+      "profile": "S1",
+      "qualified": true,
+      "pcap_sha256": "29a3dbdc32f47e60cc391683c1393117b527364c12ae77b0eda733c7d06a2596",
+      "expected_packets": 128774,
+      "nic_error_deltas": {},
+      "receive_diagnostics": {
+        "rx_voluntary_switches": 123310,
+        "rx_involuntary_switches": 0
+      },
+      "restore_verified": true,
+      "packets": 128774,
+      "pitch_messages": 1030205,
+      "hardware_timestamps": 128774,
+      "sequence_errors": 0,
+      "packet_count_shortfall": 0,
+      "receive_drop_counters": {
+        "rx_dropped": 0
+      },
+      "p50_us": 29.140557838319786,
+      "p99_us": 123.61801165919191,
+      "p99_9_us": 131.9378203250408,
+      "max_us": 495.0496687526423,
+      "max_clock_read_half_width_us": 2.38,
+      "max_interpolated_half_width_us": 2.3800000000000003,
+      "max_interpolation_residual_us": 0.03981027641944581,
+      "clock_diagnostics": {
+        "missing_hardware_timestamps": 0,
+        "outside_calibration_interval": 0,
+        "negative_latency_estimates": 0,
+        "negative_beyond_bracket": 0
+      },
+      "rx_cpu_percent": 0.6419913243220962,
+      "process_cpu_percent": 0.9436190445177011,
+      "actual_mbps": 9.19672,
+      "schedule_slip_ns": 19302087.0,
+      "max_lateness_ns": 642471.0
+    },
+    {
+      "name": "r01-os-unmoderated-S2",
+      "round": 1,
+      "variant": "os-unmoderated",
+      "path": "os",
+      "profile": "S2",
+      "qualified": true,
+      "pcap_sha256": "9eeb7b2b9c19144254d09263d6c2b5b48739fcc73b49f6acdf1ac21fe39b960f",
+      "expected_packets": 128774,
+      "nic_error_deltas": {
+        "rx_errors": 2,
+        "rx_length_errors": 2
+      },
+      "receive_diagnostics": {
+        "rx_voluntary_switches": 128655,
+        "rx_involuntary_switches": 0
+      },
+      "restore_verified": true,
+      "packets": 128774,
+      "pitch_messages": 1030205,
+      "hardware_timestamps": 128774,
+      "sequence_errors": 0,
+      "packet_count_shortfall": 0,
+      "receive_drop_counters": {
+        "rx_dropped": 0
+      },
+      "p50_us": 28.997647401087008,
+      "p99_us": 69.53717607894973,
+      "p99_9_us": 81.73400280267076,
+      "max_us": 365.16966836541565,
+      "max_clock_read_half_width_us": 2.385,
+      "max_interpolated_half_width_us": 2.3849954075919704,
+      "max_interpolation_residual_us": 0.04101231145820873,
+      "clock_diagnostics": {
+        "missing_hardware_timestamps": 0,
+        "outside_calibration_interval": 0,
+        "negative_latency_estimates": 0,
+        "negative_beyond_bracket": 0
+      },
+      "rx_cpu_percent": 0.6625226873850557,
+      "process_cpu_percent": 0.9434461094819434,
+      "actual_mbps": 9.19375,
+      "schedule_slip_ns": 19310626.0,
+      "max_lateness_ns": 662237.0
+    },
+    {
+      "name": "r01-af-xdp-unmoderated-S2",
+      "round": 1,
+      "variant": "af-xdp-unmoderated",
+      "path": "af_xdp",
+      "profile": "S2",
+      "qualified": true,
+      "pcap_sha256": "9eeb7b2b9c19144254d09263d6c2b5b48739fcc73b49f6acdf1ac21fe39b960f",
+      "expected_packets": 128774,
+      "nic_error_deltas": {
+        "rx_errors": 1,
+        "rx_length_errors": 1
+      },
+      "receive_diagnostics": {
+        "zerocopy": true,
+        "wakeup": "need",
+        "batch_limit": 1,
+        "frames": 4096,
+        "poll_calls": 0,
+        "required_wakeups": 0,
+        "max_rx_pending": 2,
+        "min_fill_available": 3583,
+        "rx_voluntary_switches": 0,
+        "rx_involuntary_switches": 210
+      },
+      "restore_verified": true,
+      "packets": 128774,
+      "pitch_messages": 1030205,
+      "hardware_timestamps": 128774,
+      "sequence_errors": 0,
+      "packet_count_shortfall": 0,
+      "receive_drop_counters": {
+        "rx_dropped": 0,
+        "rx_invalid_descs": 0,
+        "rx_ring_full": 0,
+        "rx_fill_ring_empty_descs": 0
+      },
+      "p50_us": 26.857049737698716,
+      "p99_us": 66.60927282012426,
+      "p99_9_us": 79.31691304372887,
+      "max_us": 134.90448359335477,
+      "max_clock_read_half_width_us": 2.38,
+      "max_interpolated_half_width_us": 2.3800000000000003,
+      "max_interpolation_residual_us": 0.03497197788661515,
+      "clock_diagnostics": {
+        "missing_hardware_timestamps": 0,
+        "outside_calibration_interval": 0,
+        "negative_latency_estimates": 0,
+        "negative_beyond_bracket": 0
+      },
+      "rx_cpu_percent": 99.99600585658348,
+      "process_cpu_percent": 100.1651277134278,
+      "actual_mbps": 9.19226,
+      "schedule_slip_ns": 23054627.0,
+      "max_lateness_ns": 722767.0
+    },
+    {
+      "name": "r01-dpdk-poll-S1",
+      "round": 1,
+      "variant": "dpdk-poll",
+      "path": "dpdk",
+      "profile": "S1",
+      "qualified": true,
+      "pcap_sha256": "29a3dbdc32f47e60cc391683c1393117b527364c12ae77b0eda733c7d06a2596",
+      "expected_packets": 128774,
+      "nic_error_deltas": {},
+      "receive_diagnostics": {
+        "rx_burst_size": 1,
+        "timestamp_offload_advertised": true,
+        "rx_voluntary_switches": 0,
+        "rx_involuntary_switches": 222
+      },
+      "restore_verified": true,
+      "packets": 128774,
+      "pitch_messages": 1030205,
+      "hardware_timestamps": 128774,
+      "sequence_errors": 0,
+      "packet_count_shortfall": 0,
+      "receive_drop_counters": {
+        "imissed": 0,
+        "ierrors": 0,
+        "rx_nombuf": 0
+      },
+      "p50_us": 25.987631453763363,
+      "p99_us": 66.0222260487091,
+      "p99_9_us": 77.90316837627078,
+      "max_us": 134.72779545351122,
+      "max_clock_read_half_width_us": 2.32,
+      "max_interpolated_half_width_us": 2.3200000000000003,
+      "max_interpolation_residual_us": 0.023810923298563238,
+      "clock_diagnostics": {
+        "missing_hardware_timestamps": 0,
+        "outside_calibration_interval": 0,
+        "negative_latency_estimates": 0,
+        "negative_beyond_bracket": 0
+      },
+      "rx_cpu_percent": 99.99518917726739,
+      "process_cpu_percent": 100.16287774996371,
+      "actual_mbps": 9.19364,
+      "schedule_slip_ns": 27086482.0,
+      "max_lateness_ns": 448826.0
+    },
+    {
+      "name": "r01-af-xdp-adaptive-S1",
+      "round": 1,
+      "variant": "af-xdp-adaptive",
+      "path": "af_xdp",
+      "profile": "S1",
+      "qualified": true,
+      "pcap_sha256": "29a3dbdc32f47e60cc391683c1393117b527364c12ae77b0eda733c7d06a2596",
+      "expected_packets": 128774,
+      "nic_error_deltas": {},
+      "receive_diagnostics": {
+        "zerocopy": true,
+        "wakeup": "need",
+        "batch_limit": 1,
+        "frames": 4096,
+        "poll_calls": 0,
+        "required_wakeups": 0,
+        "max_rx_pending": 3,
+        "min_fill_available": 3583,
+        "rx_voluntary_switches": 0,
+        "rx_involuntary_switches": 188
+      },
+      "restore_verified": true,
+      "packets": 128774,
+      "pitch_messages": 1030205,
+      "hardware_timestamps": 128774,
+      "sequence_errors": 0,
+      "packet_count_shortfall": 0,
+      "receive_drop_counters": {
+        "rx_dropped": 0,
+        "rx_invalid_descs": 0,
+        "rx_ring_full": 0,
+        "rx_fill_ring_empty_descs": 0
+      },
+      "p50_us": 26.95409709974719,
+      "p99_us": 118.71104157055994,
+      "p99_9_us": 128.600746692753,
+      "max_us": 152.91015851736705,
+      "max_clock_read_half_width_us": 2.385,
+      "max_interpolated_half_width_us": 2.3849898623187764,
+      "max_interpolation_residual_us": 0.03522734887250431,
+      "clock_diagnostics": {
+        "missing_hardware_timestamps": 0,
+        "outside_calibration_interval": 0,
+        "negative_latency_estimates": 0,
+        "negative_beyond_bracket": 0
+      },
+      "rx_cpu_percent": 99.99615783417259,
+      "process_cpu_percent": 100.16477789927013,
+      "actual_mbps": 9.1975,
+      "schedule_slip_ns": 17313816.0,
+      "max_lateness_ns": 555051.0
+    },
+    {
+      "name": "r01-af-xdp-unmoderated-S1",
+      "round": 1,
+      "variant": "af-xdp-unmoderated",
+      "path": "af_xdp",
+      "profile": "S1",
+      "qualified": true,
+      "pcap_sha256": "29a3dbdc32f47e60cc391683c1393117b527364c12ae77b0eda733c7d06a2596",
+      "expected_packets": 128774,
+      "nic_error_deltas": {},
+      "receive_diagnostics": {
+        "zerocopy": true,
+        "wakeup": "need",
+        "batch_limit": 1,
+        "frames": 4096,
+        "poll_calls": 0,
+        "required_wakeups": 0,
+        "max_rx_pending": 2,
+        "min_fill_available": 3583,
+        "rx_voluntary_switches": 0,
+        "rx_involuntary_switches": 200
+      },
+      "restore_verified": true,
+      "packets": 128774,
+      "pitch_messages": 1030205,
+      "hardware_timestamps": 128774,
+      "sequence_errors": 0,
+      "packet_count_shortfall": 0,
+      "receive_drop_counters": {
+        "rx_dropped": 0,
+        "rx_invalid_descs": 0,
+        "rx_ring_full": 0,
+        "rx_fill_ring_empty_descs": 0
+      },
+      "p50_us": 26.84765065953741,
+      "p99_us": 66.89384205000718,
+      "p99_9_us": 79.45291536660932,
+      "max_us": 133.85193876529027,
+      "max_clock_read_half_width_us": 2.385,
+      "max_interpolated_half_width_us": 2.384995114820339,
+      "max_interpolation_residual_us": 0.03961337159954689,
+      "clock_diagnostics": {
+        "missing_hardware_timestamps": 0,
+        "outside_calibration_interval": 0,
+        "negative_latency_estimates": 0,
+        "negative_beyond_bracket": 0
+      },
+      "rx_cpu_percent": 99.9960853667746,
+      "process_cpu_percent": 100.16331504099374,
+      "actual_mbps": 9.19561,
+      "schedule_slip_ns": 22106353.0,
+      "max_lateness_ns": 727087.0
+    },
+    {
+      "name": "r02-os-adaptive-S1",
+      "round": 2,
+      "variant": "os-adaptive",
+      "path": "os",
+      "profile": "S1",
+      "qualified": true,
+      "pcap_sha256": "29a3dbdc32f47e60cc391683c1393117b527364c12ae77b0eda733c7d06a2596",
+      "expected_packets": 128774,
+      "nic_error_deltas": {
+        "rx_errors": 1,
+        "rx_length_errors": 1
+      },
+      "receive_diagnostics": {
+        "rx_voluntary_switches": 123367,
+        "rx_involuntary_switches": 0
+      },
+      "restore_verified": true,
+      "packets": 128774,
+      "pitch_messages": 1030205,
+      "hardware_timestamps": 128774,
+      "sequence_errors": 0,
+      "packet_count_shortfall": 0,
+      "receive_drop_counters": {
+        "rx_dropped": 0
+      },
+      "p50_us": 29.139937079966483,
+      "p99_us": 123.52468238422297,
+      "p99_9_us": 132.49491574520852,
+      "max_us": 355.95120109846033,
+      "max_clock_read_half_width_us": 2.385,
+      "max_interpolated_half_width_us": 2.384998878112917,
+      "max_interpolation_residual_us": 0.0464059907310218,
+      "clock_diagnostics": {
+        "missing_hardware_timestamps": 0,
+        "outside_calibration_interval": 0,
+        "negative_latency_estimates": 0,
+        "negative_beyond_bracket": 0
+      },
+      "rx_cpu_percent": 0.638284261904567,
+      "process_cpu_percent": 0.9369829944799262,
+      "actual_mbps": 9.1975,
+      "schedule_slip_ns": 17322298.0,
+      "max_lateness_ns": 276454.0
+    },
+    {
+      "name": "r02-af-xdp-adaptive-S2",
+      "round": 2,
+      "variant": "af-xdp-adaptive",
+      "path": "af_xdp",
+      "profile": "S2",
+      "qualified": true,
+      "pcap_sha256": "9eeb7b2b9c19144254d09263d6c2b5b48739fcc73b49f6acdf1ac21fe39b960f",
+      "expected_packets": 128774,
+      "nic_error_deltas": {},
+      "receive_diagnostics": {
+        "zerocopy": true,
+        "wakeup": "need",
+        "batch_limit": 1,
+        "frames": 4096,
+        "poll_calls": 0,
+        "required_wakeups": 0,
+        "max_rx_pending": 3,
+        "min_fill_available": 3583,
+        "rx_voluntary_switches": 0,
+        "rx_involuntary_switches": 205
+      },
+      "restore_verified": true,
+      "packets": 128774,
+      "pitch_messages": 1030205,
+      "hardware_timestamps": 128774,
+      "sequence_errors": 0,
+      "packet_count_shortfall": 0,
+      "receive_drop_counters": {
+        "rx_dropped": 0,
+        "rx_invalid_descs": 0,
+        "rx_ring_full": 0,
+        "rx_fill_ring_empty_descs": 0
+      },
+      "p50_us": 26.969667694875085,
+      "p99_us": 118.64149276137206,
+      "p99_9_us": 128.82180489044862,
+      "max_us": 152.61165099385133,
+      "max_clock_read_half_width_us": 2.38,
+      "max_interpolated_half_width_us": 2.3800000000000003,
+      "max_interpolation_residual_us": 0.04337448886295829,
+      "clock_diagnostics": {
+        "missing_hardware_timestamps": 0,
+        "outside_calibration_interval": 0,
+        "negative_latency_estimates": 0,
+        "negative_beyond_bracket": 0
+      },
+      "rx_cpu_percent": 99.99612281156786,
+      "process_cpu_percent": 100.1685622380308,
+      "actual_mbps": 9.18246,
+      "schedule_slip_ns": 47879361.0,
+      "max_lateness_ns": 568873.0
+    },
+    {
+      "name": "r02-dpdk-poll-S1",
+      "round": 2,
+      "variant": "dpdk-poll",
+      "path": "dpdk",
+      "profile": "S1",
+      "qualified": true,
+      "pcap_sha256": "29a3dbdc32f47e60cc391683c1393117b527364c12ae77b0eda733c7d06a2596",
+      "expected_packets": 128774,
+      "nic_error_deltas": {},
+      "receive_diagnostics": {
+        "rx_burst_size": 1,
+        "timestamp_offload_advertised": true,
+        "rx_voluntary_switches": 0,
+        "rx_involuntary_switches": 222
+      },
+      "restore_verified": true,
+      "packets": 128774,
+      "pitch_messages": 1030205,
+      "hardware_timestamps": 128774,
+      "sequence_errors": 0,
+      "packet_count_shortfall": 0,
+      "receive_drop_counters": {
+        "imissed": 0,
+        "ierrors": 1,
+        "rx_nombuf": 0
+      },
+      "p50_us": 25.989595603515635,
+      "p99_us": 66.27284210951997,
+      "p99_9_us": 77.69292818333689,
+      "max_us": 134.26996869288942,
+      "max_clock_read_half_width_us": 2.32,
+      "max_interpolated_half_width_us": 2.3200000000000003,
+      "max_interpolation_residual_us": 0.026175424912874064,
+      "clock_diagnostics": {
+        "missing_hardware_timestamps": 0,
+        "outside_calibration_interval": 0,
+        "negative_latency_estimates": 0,
+        "negative_beyond_bracket": 0
+      },
+      "rx_cpu_percent": 99.99517579534823,
+      "process_cpu_percent": 100.16383483581671,
+      "actual_mbps": 9.183,
+      "schedule_slip_ns": 54020063.0,
+      "max_lateness_ns": 768278.0
+    },
+    {
+      "name": "r02-os-unmoderated-S1",
+      "round": 2,
+      "variant": "os-unmoderated",
+      "path": "os",
+      "profile": "S1",
+      "qualified": true,
+      "pcap_sha256": "29a3dbdc32f47e60cc391683c1393117b527364c12ae77b0eda733c7d06a2596",
+      "expected_packets": 128774,
+      "nic_error_deltas": {},
+      "receive_diagnostics": {
+        "rx_voluntary_switches": 128700,
+        "rx_involuntary_switches": 0
+      },
+      "restore_verified": true,
+      "packets": 128774,
+      "pitch_messages": 1030205,
+      "hardware_timestamps": 128774,
+      "sequence_errors": 0,
+      "packet_count_shortfall": 0,
+      "receive_drop_counters": {
+        "rx_dropped": 0
+      },
+      "p50_us": 29.016022072906004,
+      "p99_us": 69.71910784971548,
+      "p99_9_us": 81.76822931775565,
+      "max_us": 355.034849708591,
+      "max_clock_read_half_width_us": 2.385,
+      "max_interpolated_half_width_us": 2.3849962839802137,
+      "max_interpolation_residual_us": 0.04009277971071924,
+      "clock_diagnostics": {
+        "missing_hardware_timestamps": 0,
+        "outside_calibration_interval": 0,
+        "negative_latency_estimates": 0,
+        "negative_beyond_bracket": 0
+      },
+      "rx_cpu_percent": 0.658932177743349,
+      "process_cpu_percent": 0.9543722702147471,
+      "actual_mbps": 9.19816,
+      "schedule_slip_ns": 15659015.0,
+      "max_lateness_ns": 368576.0
+    },
+    {
+      "name": "r02-os-unmoderated-S2",
+      "round": 2,
+      "variant": "os-unmoderated",
+      "path": "os",
+      "profile": "S2",
+      "qualified": true,
+      "pcap_sha256": "9eeb7b2b9c19144254d09263d6c2b5b48739fcc73b49f6acdf1ac21fe39b960f",
+      "expected_packets": 128774,
+      "nic_error_deltas": {
+        "rx_errors": 1,
+        "rx_length_errors": 1
+      },
+      "receive_diagnostics": {
+        "rx_voluntary_switches": 128711,
+        "rx_involuntary_switches": 0
+      },
+      "restore_verified": true,
+      "packets": 128774,
+      "pitch_messages": 1030205,
+      "hardware_timestamps": 128774,
+      "sequence_errors": 0,
+      "packet_count_shortfall": 0,
+      "receive_drop_counters": {
+        "rx_dropped": 0
+      },
+      "p50_us": 29.009272491858336,
+      "p99_us": 68.8846191427806,
+      "p99_9_us": 81.70501765117604,
+      "max_us": 532.0078920613989,
+      "max_clock_read_half_width_us": 2.385,
+      "max_interpolated_half_width_us": 2.3849942887460873,
+      "max_interpolation_residual_us": 0.037542959822321906,
+      "clock_diagnostics": {
+        "missing_hardware_timestamps": 0,
+        "outside_calibration_interval": 0,
+        "negative_latency_estimates": 0,
+        "negative_beyond_bracket": 0
+      },
+      "rx_cpu_percent": 0.6618914283324054,
+      "process_cpu_percent": 0.8307572161819198,
+      "actual_mbps": 9.19179,
+      "schedule_slip_ns": 24242103.0,
+      "max_lateness_ns": 691386.0
+    },
+    {
+      "name": "r02-os-adaptive-S2",
+      "round": 2,
+      "variant": "os-adaptive",
+      "path": "os",
+      "profile": "S2",
+      "qualified": true,
+      "pcap_sha256": "9eeb7b2b9c19144254d09263d6c2b5b48739fcc73b49f6acdf1ac21fe39b960f",
+      "expected_packets": 128774,
+      "nic_error_deltas": {},
+      "receive_diagnostics": {
+        "rx_voluntary_switches": 123262,
+        "rx_involuntary_switches": 0
+      },
+      "restore_verified": true,
+      "packets": 128774,
+      "pitch_messages": 1030205,
+      "hardware_timestamps": 128774,
+      "sequence_errors": 0,
+      "packet_count_shortfall": 0,
+      "receive_drop_counters": {
+        "rx_dropped": 0
+      },
+      "p50_us": 29.155678212262544,
+      "p99_us": 123.44706698240354,
+      "p99_9_us": 132.05279105928489,
+      "max_us": 350.0959803821734,
+      "max_clock_read_half_width_us": 2.385,
+      "max_interpolated_half_width_us": 2.3849999814474114,
+      "max_interpolation_residual_us": 0.03866985592190099,
+      "clock_diagnostics": {
+        "missing_hardware_timestamps": 0,
+        "outside_calibration_interval": 0,
+        "negative_latency_estimates": 0,
+        "negative_beyond_bracket": 0
+      },
+      "rx_cpu_percent": 0.6444404502136063,
+      "process_cpu_percent": 0.9531912753816983,
+      "actual_mbps": 9.19242,
+      "schedule_slip_ns": 22658215.0,
+      "max_lateness_ns": 770124.0
+    },
+    {
+      "name": "r02-af-xdp-unmoderated-S1",
+      "round": 2,
+      "variant": "af-xdp-unmoderated",
+      "path": "af_xdp",
+      "profile": "S1",
+      "qualified": true,
+      "pcap_sha256": "29a3dbdc32f47e60cc391683c1393117b527364c12ae77b0eda733c7d06a2596",
+      "expected_packets": 128774,
+      "nic_error_deltas": {
+        "rx_errors": 1,
+        "rx_length_errors": 1
+      },
+      "receive_diagnostics": {
+        "zerocopy": true,
+        "wakeup": "need",
+        "batch_limit": 1,
+        "frames": 4096,
+        "poll_calls": 0,
+        "required_wakeups": 0,
+        "max_rx_pending": 3,
+        "min_fill_available": 3583,
+        "rx_voluntary_switches": 0,
+        "rx_involuntary_switches": 202
+      },
+      "restore_verified": true,
+      "packets": 128774,
+      "pitch_messages": 1030205,
+      "hardware_timestamps": 128774,
+      "sequence_errors": 0,
+      "packet_count_shortfall": 0,
+      "receive_drop_counters": {
+        "rx_dropped": 0,
+        "rx_invalid_descs": 0,
+        "rx_ring_full": 0,
+        "rx_fill_ring_empty_descs": 0
+      },
+      "p50_us": 26.849331629996655,
+      "p99_us": 66.93878644630338,
+      "p99_9_us": 79.47740270387983,
+      "max_us": 137.09663275125993,
+      "max_clock_read_half_width_us": 2.385,
+      "max_interpolated_half_width_us": 2.384999413529548,
+      "max_interpolation_residual_us": 0.04139962992085031,
+      "clock_diagnostics": {
+        "missing_hardware_timestamps": 0,
+        "outside_calibration_interval": 0,
+        "negative_latency_estimates": 0,
+        "negative_beyond_bracket": 0
+      },
+      "rx_cpu_percent": 99.99594676778132,
+      "process_cpu_percent": 100.16320057122014,
+      "actual_mbps": 9.19599,
+      "schedule_slip_ns": 21135603.0,
+      "max_lateness_ns": 568242.0
+    },
+    {
+      "name": "r02-dpdk-poll-S2",
+      "round": 2,
+      "variant": "dpdk-poll",
+      "path": "dpdk",
+      "profile": "S2",
+      "qualified": true,
+      "pcap_sha256": "9eeb7b2b9c19144254d09263d6c2b5b48739fcc73b49f6acdf1ac21fe39b960f",
+      "expected_packets": 128774,
+      "nic_error_deltas": {},
+      "receive_diagnostics": {
+        "rx_burst_size": 1,
+        "timestamp_offload_advertised": true,
+        "rx_voluntary_switches": 0,
+        "rx_involuntary_switches": 264
+      },
+      "restore_verified": true,
+      "packets": 128774,
+      "pitch_messages": 1030205,
+      "hardware_timestamps": 128774,
+      "sequence_errors": 0,
+      "packet_count_shortfall": 0,
+      "receive_drop_counters": {
+        "imissed": 0,
+        "ierrors": 0,
+        "rx_nombuf": 0
+      },
+      "p50_us": 25.994106331122094,
+      "p99_us": 66.33356097671236,
+      "p99_9_us": 78.13630522266273,
+      "max_us": 134.8403993454475,
+      "max_clock_read_half_width_us": 2.32,
+      "max_interpolated_half_width_us": 2.3200000000000003,
+      "max_interpolation_residual_us": 0.021439143994307755,
+      "clock_diagnostics": {
+        "missing_hardware_timestamps": 0,
+        "outside_calibration_interval": 0,
+        "negative_latency_estimates": 0,
+        "negative_beyond_bracket": 0
+      },
+      "rx_cpu_percent": 99.99356788996847,
+      "process_cpu_percent": 100.15978562215625,
+      "actual_mbps": 9.19201,
+      "schedule_slip_ns": 23701245.0,
+      "max_lateness_ns": 538602.0
+    },
+    {
+      "name": "r02-af-xdp-unmoderated-S2",
+      "round": 2,
+      "variant": "af-xdp-unmoderated",
+      "path": "af_xdp",
+      "profile": "S2",
+      "qualified": true,
+      "pcap_sha256": "9eeb7b2b9c19144254d09263d6c2b5b48739fcc73b49f6acdf1ac21fe39b960f",
+      "expected_packets": 128774,
+      "nic_error_deltas": {},
+      "receive_diagnostics": {
+        "zerocopy": true,
+        "wakeup": "need",
+        "batch_limit": 1,
+        "frames": 4096,
+        "poll_calls": 0,
+        "required_wakeups": 0,
+        "max_rx_pending": 2,
+        "min_fill_available": 3583,
+        "rx_voluntary_switches": 0,
+        "rx_involuntary_switches": 198
+      },
+      "restore_verified": true,
+      "packets": 128774,
+      "pitch_messages": 1030205,
+      "hardware_timestamps": 128774,
+      "sequence_errors": 0,
+      "packet_count_shortfall": 0,
+      "receive_drop_counters": {
+        "rx_dropped": 0,
+        "rx_invalid_descs": 0,
+        "rx_ring_full": 0,
+        "rx_fill_ring_empty_descs": 0
+      },
+      "p50_us": 26.88144459695779,
+      "p99_us": 66.8970700849342,
+      "p99_9_us": 79.51586964640123,
+      "max_us": 135.4655358197976,
+      "max_clock_read_half_width_us": 2.3805,
+      "max_interpolated_half_width_us": 2.3804934374372078,
+      "max_interpolation_residual_us": 0.0409853234274334,
+      "clock_diagnostics": {
+        "missing_hardware_timestamps": 0,
+        "outside_calibration_interval": 0,
+        "negative_latency_estimates": 0,
+        "negative_beyond_bracket": 0
+      },
+      "rx_cpu_percent": 99.99592181196242,
+      "process_cpu_percent": 100.16526253698115,
+      "actual_mbps": 9.192,
+      "schedule_slip_ns": 23719158.0,
+      "max_lateness_ns": 620003.0
+    },
+    {
+      "name": "r02-af-xdp-adaptive-S1",
+      "round": 2,
+      "variant": "af-xdp-adaptive",
+      "path": "af_xdp",
+      "profile": "S1",
+      "qualified": true,
+      "pcap_sha256": "29a3dbdc32f47e60cc391683c1393117b527364c12ae77b0eda733c7d06a2596",
+      "expected_packets": 128774,
+      "nic_error_deltas": {},
+      "receive_diagnostics": {
+        "zerocopy": true,
+        "wakeup": "need",
+        "batch_limit": 1,
+        "frames": 4096,
+        "poll_calls": 0,
+        "required_wakeups": 0,
+        "max_rx_pending": 3,
+        "min_fill_available": 3583,
+        "rx_voluntary_switches": 0,
+        "rx_involuntary_switches": 196
+      },
+      "restore_verified": true,
+      "packets": 128774,
+      "pitch_messages": 1030205,
+      "hardware_timestamps": 128774,
+      "sequence_errors": 0,
+      "packet_count_shortfall": 0,
+      "receive_drop_counters": {
+        "rx_dropped": 0,
+        "rx_invalid_descs": 0,
+        "rx_ring_full": 0,
+        "rx_fill_ring_empty_descs": 0
+      },
+      "p50_us": 26.949944262488245,
+      "p99_us": 118.55151774640798,
+      "p99_9_us": 128.87110673581455,
+      "max_us": 153.5264314164847,
+      "max_clock_read_half_width_us": 2.385,
+      "max_interpolated_half_width_us": 2.3849989016376827,
+      "max_interpolation_residual_us": 0.03954114975174036,
+      "clock_diagnostics": {
+        "missing_hardware_timestamps": 0,
+        "outside_calibration_interval": 0,
+        "negative_latency_estimates": 0,
+        "negative_beyond_bracket": 0
+      },
+      "rx_cpu_percent": 99.99608414996727,
+      "process_cpu_percent": 100.16651271639809,
+      "actual_mbps": 9.19687,
+      "schedule_slip_ns": 18925100.0,
+      "max_lateness_ns": 319385.0
+    },
+    {
+      "name": "r03-af-xdp-adaptive-S1",
+      "round": 3,
+      "variant": "af-xdp-adaptive",
+      "path": "af_xdp",
+      "profile": "S1",
+      "qualified": true,
+      "pcap_sha256": "29a3dbdc32f47e60cc391683c1393117b527364c12ae77b0eda733c7d06a2596",
+      "expected_packets": 128774,
+      "nic_error_deltas": {},
+      "receive_diagnostics": {
+        "zerocopy": true,
+        "wakeup": "need",
+        "batch_limit": 1,
+        "frames": 4096,
+        "poll_calls": 0,
+        "required_wakeups": 0,
+        "max_rx_pending": 2,
+        "min_fill_available": 3583,
+        "rx_voluntary_switches": 0,
+        "rx_involuntary_switches": 211
+      },
+      "restore_verified": true,
+      "packets": 128774,
+      "pitch_messages": 1030205,
+      "hardware_timestamps": 128774,
+      "sequence_errors": 0,
+      "packet_count_shortfall": 0,
+      "receive_drop_counters": {
+        "rx_dropped": 0,
+        "rx_invalid_descs": 0,
+        "rx_ring_full": 0,
+        "rx_fill_ring_empty_descs": 0
+      },
+      "p50_us": 26.947966541077108,
+      "p99_us": 118.67926611207157,
+      "p99_9_us": 128.7934324266277,
+      "max_us": 152.65471292770144,
+      "max_clock_read_half_width_us": 2.385,
+      "max_interpolated_half_width_us": 2.3849690845490064,
+      "max_interpolation_residual_us": 0.04309242528001312,
+      "clock_diagnostics": {
+        "missing_hardware_timestamps": 0,
+        "outside_calibration_interval": 0,
+        "negative_latency_estimates": 0,
+        "negative_beyond_bracket": 0
+      },
+      "rx_cpu_percent": 99.99595385502647,
+      "process_cpu_percent": 100.16725507857787,
+      "actual_mbps": 9.19864,
+      "schedule_slip_ns": 14455282.0,
+      "max_lateness_ns": 239473.0
+    },
+    {
+      "name": "r03-dpdk-poll-S1",
+      "round": 3,
+      "variant": "dpdk-poll",
+      "path": "dpdk",
+      "profile": "S1",
+      "qualified": true,
+      "pcap_sha256": "29a3dbdc32f47e60cc391683c1393117b527364c12ae77b0eda733c7d06a2596",
+      "expected_packets": 128774,
+      "nic_error_deltas": {},
+      "receive_diagnostics": {
+        "rx_burst_size": 1,
+        "timestamp_offload_advertised": true,
+        "rx_voluntary_switches": 0,
+        "rx_involuntary_switches": 257
+      },
+      "restore_verified": true,
+      "packets": 128774,
+      "pitch_messages": 1030205,
+      "hardware_timestamps": 128774,
+      "sequence_errors": 0,
+      "packet_count_shortfall": 0,
+      "receive_drop_counters": {
+        "imissed": 0,
+        "ierrors": 0,
+        "rx_nombuf": 0
+      },
+      "p50_us": 25.996314131899783,
+      "p99_us": 66.02687849421292,
+      "p99_9_us": 78.04971913640509,
+      "max_us": 133.47216917051014,
+      "max_clock_read_half_width_us": 2.325,
+      "max_interpolated_half_width_us": 2.31999980586092,
+      "max_interpolation_residual_us": 0.01790472836075969,
+      "clock_diagnostics": {
+        "missing_hardware_timestamps": 0,
+        "outside_calibration_interval": 0,
+        "negative_latency_estimates": 0,
+        "negative_beyond_bracket": 0
+      },
+      "rx_cpu_percent": 99.99343415023114,
+      "process_cpu_percent": 100.16126505167178,
+      "actual_mbps": 9.1972,
+      "schedule_slip_ns": 18081763.0,
+      "max_lateness_ns": 429105.0
+    },
+    {
+      "name": "r03-af-xdp-unmoderated-S1",
+      "round": 3,
+      "variant": "af-xdp-unmoderated",
+      "path": "af_xdp",
+      "profile": "S1",
+      "qualified": true,
+      "pcap_sha256": "29a3dbdc32f47e60cc391683c1393117b527364c12ae77b0eda733c7d06a2596",
+      "expected_packets": 128774,
+      "nic_error_deltas": {},
+      "receive_diagnostics": {
+        "zerocopy": true,
+        "wakeup": "need",
+        "batch_limit": 1,
+        "frames": 4096,
+        "poll_calls": 0,
+        "required_wakeups": 0,
+        "max_rx_pending": 2,
+        "min_fill_available": 3583,
+        "rx_voluntary_switches": 0,
+        "rx_involuntary_switches": 204
+      },
+      "restore_verified": true,
+      "packets": 128774,
+      "pitch_messages": 1030205,
+      "hardware_timestamps": 128774,
+      "sequence_errors": 0,
+      "packet_count_shortfall": 0,
+      "receive_drop_counters": {
+        "rx_dropped": 0,
+        "rx_invalid_descs": 0,
+        "rx_ring_full": 0,
+        "rx_fill_ring_empty_descs": 0
+      },
+      "p50_us": 26.87017552602506,
+      "p99_us": 66.95057065975939,
+      "p99_9_us": 79.43801850350776,
+      "max_us": 135.02560545004985,
+      "max_clock_read_half_width_us": 2.38,
+      "max_interpolated_half_width_us": 2.3800000000000003,
+      "max_interpolation_residual_us": 0.03472840441660856,
+      "clock_diagnostics": {
+        "missing_hardware_timestamps": 0,
+        "outside_calibration_interval": 0,
+        "negative_latency_estimates": 0,
+        "negative_beyond_bracket": 0
+      },
+      "rx_cpu_percent": 99.99601059350398,
+      "process_cpu_percent": 100.16424713385489,
+      "actual_mbps": 9.19631,
+      "schedule_slip_ns": 20332814.0,
+      "max_lateness_ns": 427529.0
+    },
+    {
+      "name": "r03-af-xdp-unmoderated-S2",
+      "round": 3,
+      "variant": "af-xdp-unmoderated",
+      "path": "af_xdp",
+      "profile": "S2",
+      "qualified": true,
+      "pcap_sha256": "9eeb7b2b9c19144254d09263d6c2b5b48739fcc73b49f6acdf1ac21fe39b960f",
+      "expected_packets": 128774,
+      "nic_error_deltas": {},
+      "receive_diagnostics": {
+        "zerocopy": true,
+        "wakeup": "need",
+        "batch_limit": 1,
+        "frames": 4096,
+        "poll_calls": 0,
+        "required_wakeups": 0,
+        "max_rx_pending": 2,
+        "min_fill_available": 3583,
+        "rx_voluntary_switches": 0,
+        "rx_involuntary_switches": 174
+      },
+      "restore_verified": true,
+      "packets": 128774,
+      "pitch_messages": 1030205,
+      "hardware_timestamps": 128774,
+      "sequence_errors": 0,
+      "packet_count_shortfall": 0,
+      "receive_drop_counters": {
+        "rx_dropped": 0,
+        "rx_invalid_descs": 0,
+        "rx_ring_full": 0,
+        "rx_fill_ring_empty_descs": 0
+      },
+      "p50_us": 26.863107846043956,
+      "p99_us": 68.06725754722913,
+      "p99_9_us": 79.50930155717063,
+      "max_us": 136.26145094706,
+      "max_clock_read_half_width_us": 2.38,
+      "max_interpolated_half_width_us": 2.3800000000000003,
+      "max_interpolation_residual_us": 0.04263806391062565,
+      "clock_diagnostics": {
+        "missing_hardware_timestamps": 0,
+        "outside_calibration_interval": 0,
+        "negative_latency_estimates": 0,
+        "negative_beyond_bracket": 0
+      },
+      "rx_cpu_percent": 99.99658262475876,
+      "process_cpu_percent": 100.16468573759438,
+      "actual_mbps": 9.19373,
+      "schedule_slip_ns": 19341965.0,
+      "max_lateness_ns": 421318.0
+    },
+    {
+      "name": "r03-os-unmoderated-S1",
+      "round": 3,
+      "variant": "os-unmoderated",
+      "path": "os",
+      "profile": "S1",
+      "qualified": true,
+      "pcap_sha256": "29a3dbdc32f47e60cc391683c1393117b527364c12ae77b0eda733c7d06a2596",
+      "expected_packets": 128774,
+      "nic_error_deltas": {},
+      "receive_diagnostics": {
+        "rx_voluntary_switches": 128711,
+        "rx_involuntary_switches": 0
+      },
+      "restore_verified": true,
+      "packets": 128774,
+      "pitch_messages": 1030205,
+      "hardware_timestamps": 128774,
+      "sequence_errors": 0,
+      "packet_count_shortfall": 0,
+      "receive_drop_counters": {
+        "rx_dropped": 0
+      },
+      "p50_us": 29.026251294175882,
+      "p99_us": 69.15355108035499,
+      "p99_9_us": 81.61349960032494,
+      "max_us": 396.3309151899775,
+      "max_clock_read_half_width_us": 2.385,
+      "max_interpolated_half_width_us": 2.384997604531639,
+      "max_interpolation_residual_us": 0.0412205207882846,
+      "clock_diagnostics": {
+        "missing_hardware_timestamps": 0,
+        "outside_calibration_interval": 0,
+        "negative_latency_estimates": 0,
+        "negative_beyond_bracket": 0
+      },
+      "rx_cpu_percent": 0.6598883258126251,
+      "process_cpu_percent": 0.9622643297326099,
+      "actual_mbps": 9.19713,
+      "schedule_slip_ns": 18260438.0,
+      "max_lateness_ns": 312545.0
+    },
+    {
+      "name": "r03-os-adaptive-S1",
+      "round": 3,
+      "variant": "os-adaptive",
+      "path": "os",
+      "profile": "S1",
+      "qualified": true,
+      "pcap_sha256": "29a3dbdc32f47e60cc391683c1393117b527364c12ae77b0eda733c7d06a2596",
+      "expected_packets": 128774,
+      "nic_error_deltas": {},
+      "receive_diagnostics": {
+        "rx_voluntary_switches": 123374,
+        "rx_involuntary_switches": 0
+      },
+      "restore_verified": true,
+      "packets": 128774,
+      "pitch_messages": 1030205,
+      "hardware_timestamps": 128774,
+      "sequence_errors": 0,
+      "packet_count_shortfall": 0,
+      "receive_drop_counters": {
+        "rx_dropped": 0
+      },
+      "p50_us": 29.162194560399577,
+      "p99_us": 123.29186443050104,
+      "p99_9_us": 131.74939162234693,
+      "max_us": 361.06270165584186,
+      "max_clock_read_half_width_us": 2.385,
+      "max_interpolated_half_width_us": 2.3849993964666094,
+      "max_interpolation_residual_us": 0.04093354774907072,
+      "clock_diagnostics": {
+        "missing_hardware_timestamps": 0,
+        "outside_calibration_interval": 0,
+        "negative_latency_estimates": 0,
+        "negative_beyond_bracket": 0
+      },
+      "rx_cpu_percent": 0.6398918567736147,
+      "process_cpu_percent": 0.9383531503620182,
+      "actual_mbps": 9.19456,
+      "schedule_slip_ns": 24748606.0,
+      "max_lateness_ns": 679095.0
+    },
+    {
+      "name": "r03-os-unmoderated-S2",
+      "round": 3,
+      "variant": "os-unmoderated",
+      "path": "os",
+      "profile": "S2",
+      "qualified": true,
+      "pcap_sha256": "9eeb7b2b9c19144254d09263d6c2b5b48739fcc73b49f6acdf1ac21fe39b960f",
+      "expected_packets": 128774,
+      "nic_error_deltas": {},
+      "receive_diagnostics": {
+        "rx_voluntary_switches": 128697,
+        "rx_involuntary_switches": 0
+      },
+      "restore_verified": true,
+      "packets": 128774,
+      "pitch_messages": 1030205,
+      "hardware_timestamps": 128774,
+      "sequence_errors": 0,
+      "packet_count_shortfall": 0,
+      "receive_drop_counters": {
+        "rx_dropped": 0
+      },
+      "p50_us": 29.01799959152213,
+      "p99_us": 69.40443788784405,
+      "p99_9_us": 81.76915088939091,
+      "max_us": 271.4554546653785,
+      "max_clock_read_half_width_us": 2.385,
+      "max_interpolated_half_width_us": 2.3849998959945267,
+      "max_interpolation_residual_us": 0.043357181770434634,
+      "clock_diagnostics": {
+        "missing_hardware_timestamps": 0,
+        "outside_calibration_interval": 0,
+        "negative_latency_estimates": 0,
+        "negative_beyond_bracket": 0
+      },
+      "rx_cpu_percent": 0.6623521084104532,
+      "process_cpu_percent": 0.962984468809522,
+      "actual_mbps": 9.19111,
+      "schedule_slip_ns": 25978120.0,
+      "max_lateness_ns": 855541.0
+    },
+    {
+      "name": "r03-af-xdp-adaptive-S2",
+      "round": 3,
+      "variant": "af-xdp-adaptive",
+      "path": "af_xdp",
+      "profile": "S2",
+      "qualified": true,
+      "pcap_sha256": "9eeb7b2b9c19144254d09263d6c2b5b48739fcc73b49f6acdf1ac21fe39b960f",
+      "expected_packets": 128774,
+      "nic_error_deltas": {},
+      "receive_diagnostics": {
+        "zerocopy": true,
+        "wakeup": "need",
+        "batch_limit": 1,
+        "frames": 4096,
+        "poll_calls": 0,
+        "required_wakeups": 0,
+        "max_rx_pending": 3,
+        "min_fill_available": 3583,
+        "rx_voluntary_switches": 0,
+        "rx_involuntary_switches": 207
+      },
+      "restore_verified": true,
+      "packets": 128774,
+      "pitch_messages": 1030205,
+      "hardware_timestamps": 128774,
+      "sequence_errors": 0,
+      "packet_count_shortfall": 0,
+      "receive_drop_counters": {
+        "rx_dropped": 0,
+        "rx_invalid_descs": 0,
+        "rx_ring_full": 0,
+        "rx_fill_ring_empty_descs": 0
+      },
+      "p50_us": 26.946483607420234,
+      "p99_us": 118.71274550504515,
+      "p99_9_us": 128.94103867975224,
+      "max_us": 174.84453585778704,
+      "max_clock_read_half_width_us": 2.38,
+      "max_interpolated_half_width_us": 2.3800000000000003,
+      "max_interpolation_residual_us": 0.039197055793899156,
+      "clock_diagnostics": {
+        "missing_hardware_timestamps": 0,
+        "outside_calibration_interval": 0,
+        "negative_latency_estimates": 0,
+        "negative_beyond_bracket": 0
+      },
+      "rx_cpu_percent": 99.99576355565262,
+      "process_cpu_percent": 100.16581526060948,
+      "actual_mbps": 9.19392,
+      "schedule_slip_ns": 18858966.0,
+      "max_lateness_ns": 221349.0
+    },
+    {
+      "name": "r03-os-adaptive-S2",
+      "round": 3,
+      "variant": "os-adaptive",
+      "path": "os",
+      "profile": "S2",
+      "qualified": true,
+      "pcap_sha256": "9eeb7b2b9c19144254d09263d6c2b5b48739fcc73b49f6acdf1ac21fe39b960f",
+      "expected_packets": 128774,
+      "nic_error_deltas": {},
+      "receive_diagnostics": {
+        "rx_voluntary_switches": 123266,
+        "rx_involuntary_switches": 0
+      },
+      "restore_verified": true,
+      "packets": 128774,
+      "pitch_messages": 1030205,
+      "hardware_timestamps": 128774,
+      "sequence_errors": 0,
+      "packet_count_shortfall": 0,
+      "receive_drop_counters": {
+        "rx_dropped": 0
+      },
+      "p50_us": 29.178822444296763,
+      "p99_us": 123.6495478038453,
+      "p99_9_us": 132.21009368664204,
+      "max_us": 323.06475649457616,
+      "max_clock_read_half_width_us": 2.385,
+      "max_interpolated_half_width_us": 2.3849983774194716,
+      "max_interpolation_residual_us": 0.03854965127579987,
+      "clock_diagnostics": {
+        "missing_hardware_timestamps": 0,
+        "outside_calibration_interval": 0,
+        "negative_latency_estimates": 0,
+        "negative_beyond_bracket": 0
+      },
+      "rx_cpu_percent": 0.6493878053475096,
+      "process_cpu_percent": 0.9506662926917094,
+      "actual_mbps": 9.19493,
+      "schedule_slip_ns": 16328771.0,
+      "max_lateness_ns": 784929.0
+    },
+    {
+      "name": "r03-dpdk-poll-S2",
+      "round": 3,
+      "variant": "dpdk-poll",
+      "path": "dpdk",
+      "profile": "S2",
+      "qualified": true,
+      "pcap_sha256": "9eeb7b2b9c19144254d09263d6c2b5b48739fcc73b49f6acdf1ac21fe39b960f",
+      "expected_packets": 128774,
+      "nic_error_deltas": {},
+      "receive_diagnostics": {
+        "rx_burst_size": 1,
+        "timestamp_offload_advertised": true,
+        "rx_voluntary_switches": 0,
+        "rx_involuntary_switches": 223
+      },
+      "restore_verified": true,
+      "packets": 128774,
+      "pitch_messages": 1030205,
+      "hardware_timestamps": 128774,
+      "sequence_errors": 0,
+      "packet_count_shortfall": 0,
+      "receive_drop_counters": {
+        "imissed": 0,
+        "ierrors": 0,
+        "rx_nombuf": 0
+      },
+      "p50_us": 25.960330439460957,
+      "p99_us": 65.34937124805478,
+      "p99_9_us": 77.85952185632816,
+      "max_us": 135.70694599416058,
+      "max_clock_read_half_width_us": 2.32,
+      "max_interpolated_half_width_us": 2.3200000000000003,
+      "max_interpolation_residual_us": 0.02217790490667221,
+      "clock_diagnostics": {
+        "missing_hardware_timestamps": 0,
+        "outside_calibration_interval": 0,
+        "negative_latency_estimates": 0,
+        "negative_beyond_bracket": 0
+      },
+      "rx_cpu_percent": 99.99517182181573,
+      "process_cpu_percent": 100.16121800137722,
+      "actual_mbps": 9.19394,
+      "schedule_slip_ns": 18806308.0,
+      "max_lateness_ns": 544752.0
+    }
+  ],
+  "aggregation_provenance": {
+    "original_context_records": 29,
+    "completed_per_trial_records": 30,
+    "coordinator_exit": 1,
+    "traffic_repeated": false
+  }
+}
