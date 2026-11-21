@@ -1,0 +1,261 @@
+{
+  "format_version": 1,
+  "project": "Low-Latency Hands-On",
+  "repository": "https://github.com/iivoilov/low-latency-hands-on",
+  "updated_on": "2026-11-21",
+  "purpose": "Evidence index for the visible README findings; paths are relative to the repository root and JSON pointers address the linked result files.",
+  "keywords": [
+    "C++",
+    "Rust",
+    "market data",
+    "low latency",
+    "PITCH",
+    "Linux UDP sockets",
+    "AF_XDP",
+    "DPDK",
+    "hardware RX timestamps",
+    "tail latency",
+    "CPU cost",
+    "reproducible benchmarks"
+  ],
+  "measurement_conventions": {
+    "percentiles": "Nearest rank within a run; median of three per-run percentiles in the quoted summaries; profiles are not pooled.",
+    "cpu_percent": "RX thread user plus system CPU time divided by wall time; 100 percent means one core. IRQ/softirq time elsewhere is excluded.",
+    "application_boundary": "CLOCK_MONOTONIC after successful recvmsg through each sampled L1 emit/no-update decision, including queue wait, decoding and state updates.",
+    "ingestion_boundary": "NIC hardware RX timestamp mapped to receiver CLOCK_MONOTONIC through the first userspace clock read after receiving one packet.",
+    "stage_percentiles": "Application and ingestion intervals are separate experiments and their percentiles must not be added to obtain NIC-to-L1."
+  },
+  "findings": [
+    {
+      "id": "benchmarking-foundation",
+      "summary": "A repeatable lab for evaluating low-latency implementation changes with correctness and loss checks.",
+      "evidence": {
+        "methods": "benchmark/README.md",
+        "processor_runner": "benchmark/run_remote_cpp.py",
+        "ingestion_runner": "benchmark/run_rx_comparison.py"
+      },
+      "capabilities": [
+        "Deterministic frozen workloads and recorded input/build hashes",
+        "Explicit CPU placement and repeated comparisons",
+        "Independent wire-oracle checks for processor state",
+        "Per-run p50/p99/p99.9, loss and offered-rate records; shared RX CPU accounting for ingestion"
+      ],
+      "limitations": [
+        "Core affinity is not exclusive CPU isolation.",
+        "Exact archived 503-stock inputs are not distributed; new input snapshots are different workloads.",
+        "A correctness pass alone does not establish a speedup."
+      ]
+    },
+    {
+      "id": "cpp-rust-performance-band",
+      "summary": "These C++ and Rust implementations achieve similar microsecond-scale application latency, with distinct tails.",
+      "measured_on": "2026-11-16",
+      "stage": "application RX-to-L1 decision",
+      "evidence": {
+        "report": "benchmark/README.md#native-ring-and-quantity-comparison-2026-11-16",
+        "results": "docs/experiments/2026-11-16-ring-quantity-ryzen-results.json",
+        "selection": {
+          "variant": "both"
+        }
+      },
+      "scope": {
+        "receiver": "Ryzen 9 9950X",
+        "nic": "r8169 at 1 Gbps",
+        "seed": 44,
+        "symbols": 503,
+        "measured_updates_per_run": 1000000,
+        "repetitions_per_profile_build": 3
+      },
+      "observations": [
+        {
+          "profile": "S1",
+          "build": "gcc-o3",
+          "p50": 1.48,
+          "p99": 3.22,
+          "p99_9": 3.95,
+          "units": "microseconds",
+          "source_pointer": "/summary/3"
+        },
+        {
+          "profile": "S1",
+          "build": "clang-o3",
+          "p50": 1.35,
+          "p99": 2.91,
+          "p99_9": 3.57,
+          "units": "microseconds",
+          "source_pointer": "/summary/7"
+        },
+        {
+          "profile": "S1",
+          "build": "rust-o3",
+          "p50": 1.52,
+          "p99": 3.25,
+          "p99_9": 4.56,
+          "units": "microseconds",
+          "source_pointer": "/summary/11"
+        },
+        {
+          "profile": "S2",
+          "build": "gcc-o3",
+          "p50": 1.49,
+          "p99": 3.24,
+          "p99_9": 3.97,
+          "units": "microseconds",
+          "source_pointer": "/summary/15"
+        },
+        {
+          "profile": "S2",
+          "build": "clang-o3",
+          "p50": 1.36,
+          "p99": 2.93,
+          "p99_9": 3.61,
+          "units": "microseconds",
+          "source_pointer": "/summary/19"
+        },
+        {
+          "profile": "S2",
+          "build": "rust-o3",
+          "p50": 1.52,
+          "p99": 3.26,
+          "p99_9": 4.48,
+          "units": "microseconds",
+          "source_pointer": "/summary/23"
+        }
+      ],
+      "limitations": [
+        "Different containers, hashing implementations and compilers prevent isolating a language effect.",
+        "Similar medians do not mean equal tails.",
+        "Earlier baseline controls were reused after source-equivalence checks and were not interleaved with the changed variants."
+      ]
+    },
+    {
+      "id": "linux-sockets-versus-kernel-bypass",
+      "summary": "Tuned Linux sockets are competitive at the tested load; observed median differences of about 2\u20133 microseconds accompany a much larger polling CPU cost.",
+      "measured_on": "2026-11-21",
+      "stage": "NIC-to-RX",
+      "evidence": {
+        "report": "docs/articles/nic-to-rx.md",
+        "reproduction": "docs/articles/nic-to-rx-reproduction.md",
+        "results": "docs/articles/nic-to-rx-results.json",
+        "selection": {
+          "profile": "S1"
+        }
+      },
+      "scope": {
+        "receiver": "Ryzen 9 9950X",
+        "nic": "Intel X550T",
+        "link_mbps": 1000,
+        "offered_payload_mbps_approximately": 9.2,
+        "packets_per_trial": 128774,
+        "packet_population": "All packets including initialization and controls",
+        "repetitions_per_profile_configuration": 3,
+        "profiles_in_matrix": [
+          "S1",
+          "S2"
+        ],
+        "observations_shown_for_profile": "S1",
+        "fresh_qualified_trials_across_both_profiles": 30
+      },
+      "observations": [
+        {
+          "variant": "af-xdp-adaptive",
+          "profile": "S1",
+          "p50_us": 26.949944262488245,
+          "p99_us": 118.67926611207157,
+          "p99_9_us": 128.7934324266277,
+          "rx_cpu_percent": 99.99608414996727,
+          "source_pointer": "/summary/0"
+        },
+        {
+          "variant": "af-xdp-unmoderated",
+          "profile": "S1",
+          "p50_us": 26.849331629996655,
+          "p99_us": 66.93878644630338,
+          "p99_9_us": 79.45291536660932,
+          "rx_cpu_percent": 99.99601059350398,
+          "source_pointer": "/summary/2"
+        },
+        {
+          "variant": "dpdk-poll",
+          "profile": "S1",
+          "p50_us": 25.989595603515635,
+          "p99_us": 66.02687849421292,
+          "p99_9_us": 77.90316837627078,
+          "rx_cpu_percent": 99.99517579534823,
+          "source_pointer": "/summary/4"
+        },
+        {
+          "variant": "os-adaptive",
+          "profile": "S1",
+          "p50_us": 29.140557838319786,
+          "p99_us": 123.52468238422297,
+          "p99_9_us": 131.9378203250408,
+          "rx_cpu_percent": 0.6398918567736147,
+          "source_pointer": "/summary/6"
+        },
+        {
+          "variant": "os-unmoderated",
+          "profile": "S1",
+          "p50_us": 29.021620014406846,
+          "p99_us": 69.394587312932,
+          "p99_9_us": 81.76822931775565,
+          "rx_cpu_percent": 0.6598883258126251,
+          "source_pointer": "/summary/8"
+        }
+      ],
+      "limitations": [
+        "Clock-read half-width reaches 2.385 microseconds; small median gaps do not establish an isolated API advantage.",
+        "Adaptive-moderation socket tails are substantially higher than DPDK tails; moderation-disabled kernel paths must be identified explicitly.",
+        "AF_XDP and scalar DPDK hardware timestamp capture require the published experimental driver patches.",
+        "Six interface-wide kernel RX length errors and one DPDK RX error remain unexplained, despite complete target-feed counts.",
+        "RX thread CPU is not total machine CPU."
+      ]
+    },
+    {
+      "id": "interrupt-moderation-tail-latency",
+      "summary": "Disabling adaptive moderation substantially reduces socket and AF_XDP p99.9 in the measured workload.",
+      "measured_on": "2026-11-21",
+      "stage": "NIC-to-RX",
+      "evidence": {
+        "report": "docs/articles/nic-to-rx.md",
+        "results": "docs/articles/nic-to-rx-results.json",
+        "selection": {
+          "profile": "S1",
+          "variants": [
+            "os-adaptive",
+            "os-unmoderated",
+            "af-xdp-adaptive",
+            "af-xdp-unmoderated",
+            "dpdk-poll"
+          ]
+        }
+      },
+      "limitations": [
+        "The comparison is specific to the measured ixgbe/X550, offered load and CPU placement.",
+        "Disabling moderation can increase interrupt work; no maximum-throughput or energy-cost result is established."
+      ]
+    },
+    {
+      "id": "context-and-nonadditive-optimizations",
+      "summary": "A correct optimization can have workload-dependent gains or regressions, and combining changes need not preserve an isolated gain.",
+      "evidence": {
+        "combined_changes_report": "benchmark/README.md#native-ring-and-quantity-comparison-2026-11-16",
+        "combined_changes_results": "docs/experiments/2026-11-16-ring-quantity-ryzen-results.json",
+        "decoder_report": "docs/experiments/2026-11-14-decoder-breakdown.md",
+        "decoder_results": "docs/experiments/2026-11-14-decoder-breakdown-results.json"
+      },
+      "limitations": [
+        "The decoder ordering result is a local WSL2 batch-average microbenchmark, not a per-packet receiver latency result.",
+        "Small quantity/ring changes are implementation-specific and use reused baseline controls."
+      ]
+    }
+  ],
+  "not_established": [
+    "Universal C++ versus Rust ranking",
+    "Universal OS socket versus AF_XDP versus DPDK ranking",
+    "Maximum throughput or 10 Gbps saturation",
+    "Calibrated physical-wire latency",
+    "NIC-to-L1 latency",
+    "Realistic full-day exchange traffic"
+  ]
+}

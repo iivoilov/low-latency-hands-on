@@ -1,30 +1,38 @@
-# Low-Latency Hands-On
+# Low-Latency Hands-On: C++ and Rust Market Data Benchmarks
 
-A C++20 and Rust market-data receiver, with repeatable experiments in latency,
-correctness and systems performance. It consumes exchange-style messages about
-orders and trades, maintains an in-memory order book, and produces the latest
-bid, ask and last-trade state.
+An open-source C++20 and Rust market-data processor and a repeatable Linux
+latency benchmark lab. It builds L2 order books and L1 bid/ask/last state from
+Cboe PITCH-style UDP multicast traffic. Experiments compare application
+processing and, separately, NIC-to-RX ingestion through Linux UDP sockets,
+AF_XDP zero-copy and DPDK, reporting latency tails, packet loss and CPU cost.
 
-Low latency keeps that view fresh. Predictable latency matters because occasional
-slow updates can leave a consumer behind during bursts, even when the average
-looks good. This project measures both typical updates and the slower tail,
-while checking that the resulting market state is correct.
+## Measured findings
 
-**Latest measured application variant, 16 November 2026:** across three builds and
-two 503-stock workloads, median per-run p50 was **1.35–1.52 µs** and p99.9 was
-**3.57–4.56 µs**, with one million measured updates per run and no detected loss.
-Within a run, p50 is the median and p99.9 covers 99.9% of sampled updates.
-These are application timings, starting after socket reception and ending at
-the decision to emit or suppress an L1 update (best bid, best ask and last trade).
-NIC-to-L1 latency and maximum
-throughput remain unmeasured. [Results and controls](benchmark/README.md#native-ring-and-quantity-comparison-2026-11-16).
+Results from 16–21 November 2026:
 
-The main findings: placement and measurement boundaries matter; decoder gains
-can reverse with message order; and combining two optimizations need not retain
-the benefit of either one. Correctness checks and negative results accompany
-the performance claims.
+| Finding | What the experiments establish | Evidence |
+| --- | --- | --- |
+| **A benchmark lab for evaluating changes.** | Frozen workloads, controlled CPU placement, repeated trials, source/input hashes and independent wire-oracle checks make optimizations inspectable. Correctness, loss and latency are checked together. | [Methods and runners](benchmark/README.md) |
+| **C++ and Rust achieve similar application latency here.** | Across the latest combined variants, median per-run p50 is **1.35–1.52 µs** and p99.9 **3.57–4.56 µs**. Rust is close to GCC C++; Clang C++ has lower tails in this comparison. | [C++/Rust results and controls](benchmark/README.md#native-ring-and-quantity-comparison-2026-11-16) |
+| **Tuned Linux sockets are competitive with AF_XDP and DPDK at this load.** | Observed NIC-to-RX medians differ by only **about 2–3 µs**. Polling AF_XDP/DPDK occupy **~100% of an RX core**, versus **~0.7%** for the blocking socket RX thread. | [OS vs AF_XDP vs DPDK](docs/articles/nic-to-rx.md) |
+| **Interrupt moderation materially changes the tail.** | Disabling adaptive moderation moves socket p99.9 from **~132 to ~82 µs** and AF_XDP from **~129 to ~80 µs**, close to scalar DPDK's **~78 µs**. Values are S1 medians across three repetitions. | [Ingest-time tables](#ingest-time-research-nic-to-rx) |
+| **Optimization gains depend on context and need not combine.** | Rust's quantity-only gain did not survive combining it with ring changes. A separate decoder microbenchmark reversed its result when message order changed. | [Combined changes](benchmark/README.md#native-ring-and-quantity-comparison-2026-11-16), [decoder ordering](docs/experiments/2026-11-14-decoder-breakdown.md) |
 
-[Run locally](#build-and-run) · [Application latency](#measured-application-latency) ·
+The main receiver comparisons use synthetic 503-stock workloads on a Ryzen 9 9950X, with a
+1 Gbps link and about 9.2 Mbps offered payload load. Application timings are
+**RX-to-L1 decision**; ingestion timings are **NIC-to-RX**, measured in separate
+experiments; the decoder result is a separate local WSL2 microbenchmark.
+RX CPU percentages exclude IRQ/softirq work elsewhere. Clock-read
+half-width reaches 2.385 µs in the ingestion study, so a small median difference
+is not a precisely isolated speedup. This establishes useful configurations and
+tradeoffs, without a universal language/API ranking or a throughput limit.
+
+[Machine-readable findings and evidence](docs/research-findings.json) link each
+conclusion to its data, timing boundary and limitations. Detailed tables below
+retain per-profile results, repetition ranges and unresolved interface errors.
+
+[Measured findings](#measured-findings) · [Run locally](#build-and-run) ·
+[Application latency](#measured-application-latency) ·
 [Ingest time research](#ingest-time-research-nic-to-rx) ·
 [Experiments](docs/experiments/README.md) · [AI-assisted development](#ai-assisted-development) ·
 [External comparisons](docs/comparisons.md)
