@@ -214,6 +214,12 @@ messages include work and instrumentation for earlier messages in that packet.
 `queue_wait` separately reports packet dequeue minus RX time as mean/max;
 it includes publication and wake/scheduling delay. It is not pure queue occupancy.
 
+The JSON also exposes `first_rx_monotonic_ns` and `last_rx_monotonic_ns`, the
+existing RX bounds used to calculate `receive_span_ns`. They are zero when no
+packet was received. The external benchmark observer can use these bounds to
+exclude startup and report writing from sampled per-thread CPU accounting;
+they do not add timestamp calls or change the message latency interval.
+
 This measures elapsed userspace RX-to-update time. Scheduling/preemption is
 included. NIC/driver/kernel processing before `recvmsg` returns and time waiting
 in the OS socket queue are outside the interval. These numbers are not hardware

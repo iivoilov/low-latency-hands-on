@@ -11,6 +11,24 @@ import shutil
 import subprocess
 
 
+def release_profile(environment):
+    # Defaults match the pinned project manifest. Cargo environment overrides
+    # must be reflected in provenance rather than silently reported as defaults.
+    profile = {'opt_level': 3, 'lto': False, 'codegen_units': 16}
+    opt = environment.get('CARGO_PROFILE_RELEASE_OPT_LEVEL', '3')
+    if opt not in ['0', '1', '2', '3', 's', 'z']:
+        raise ValueError('Invalid release opt level')
+    profile['opt_level'] = int(opt) if opt.isdecimal() else opt
+    lto = environment.get('CARGO_PROFILE_RELEASE_LTO', 'false')
+    if lto not in ['false', 'true', 'off', 'thin', 'fat']:
+        raise ValueError('Invalid release LTO setting')
+    profile['lto'] = {'false': False, 'true': True}.get(lto, lto)
+    profile['codegen_units'] = int(environment.get('CARGO_PROFILE_RELEASE_CODEGEN_UNITS', '16'))
+    if profile['codegen_units'] < 1:
+        raise ValueError('Codegen units must be positive')
+    return profile
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--cargo', default='cargo')
@@ -30,6 +48,7 @@ def main():
     environment = os.environ.copy()
     environment['RUSTC'] = compiler
     environment['CARGO_TARGET_DIR'] = str(directory / 'cargo')
+    profile = release_profile(environment)
     command = [cargo, 'build', '--manifest-path', str(root / 'processors/rust/Cargo.toml'),
                '--release', '--locked', '--verbose']
     if args.vendor_directory:
@@ -46,7 +65,9 @@ def main():
     info = {'implementation': 'rust-os', 'binary_name': 'processor_rust',
             'compiler': subprocess.check_output([compiler, '-Vv'], text=True),
             'cargo': subprocess.check_output([cargo, '-V'], text=True).strip(),
-            'profile': 'release', 'opt_level': 3, 'lto': False, 'codegen_units': 16,
+            'profile': 'release', **profile,
+            'profile_environment_overrides': {key: value for key, value in environment.items()
+                                             if key.startswith('CARGO_PROFILE_RELEASE_')},
             'rustflags': environment.get('RUSTFLAGS', ''),
             'encoded_rustflags': environment.get('CARGO_ENCODED_RUSTFLAGS', ''),
             'command': command, 'source_files': files,

@@ -17,6 +17,7 @@ import subprocess
 
 from analyze_wire_capture import analyze
 from run_remote_cpp import remote, ssh
+from sender_timing import pin_sender, qualify_sender, validate_reference
 
 
 def make_plan(variants, profiles, rounds, seed):
@@ -40,6 +41,23 @@ def cpu_percent(report, scope):
     return (report[scope + '_user_us'] + report[scope + '_system_us']) * 100000 / wall
 
 
+def write_json_atomic(path, value):
+    temporary = path.with_name(path.name + '.tmp')
+    try:
+        with temporary.open('w') as stream:
+            json.dump(value, stream, indent=2)
+            stream.write('\n')
+        temporary.replace(path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def restoration_verified(record):
+    session = record.get('session') or {}
+    return bool(session.get('restored') and not session.get('restore_errors', ['missing audit']) and
+                all(session['restored'].values()))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--config', type=Path, required=True)
@@ -51,7 +69,7 @@ def main():
     plan = make_plan(config['variants'], config['profiles'], config.get('rounds', 3), config.get('seed', 44))
     args.output.mkdir(parents=True, exist_ok=False)
     context = {'config': config, 'plan': plan, 'results': []}
-    (args.output / 'context.json').write_text(json.dumps(context, indent=2) + '\n')
+    write_json_atomic(args.output / 'context.json', context)
     sender_hash = remote(config['sender_host'], ['sha256sum', config['sender_binary']]).split()[0]
     context['sender_binary_sha256'] = sender_hash
     for trial in plan:
@@ -60,6 +78,10 @@ def main():
         profile, variant = trial['profile'], trial['variant']
         pcap = Path(profile['pcap'])
         workload = json.loads(pcap.with_suffix('.json').read_text())
+        target_path = Path(profile['target_manifest']) if profile.get('target_manifest') else None
+        target = json.loads(target_path.read_text()) if target_path else None
+        if target is not None:
+            validate_reference(workload, target)
         digest = hashlib.sha256(pcap.read_bytes()).hexdigest()
         sender_pcap = PurePosixPath(config['sender_root']) / pcap.as_posix()
         if pcap.is_absolute() or '..' in pcap.parts:
@@ -70,7 +92,16 @@ def main():
         replacements = {'prefix': str(remote_prefix), 'packets': str(workload['packets']),
                         'path': variant['path'], 'rx_usecs': str(variant.get('rx_usecs', 1))}
         command = [str(value).format_map(replacements) for value in config['session_command']]
-        record = {**trial, 'pcap_sha256': digest, 'workload': workload, 'receiver_command': command, 'valid': False}
+        # RX-only probes do not build L2. Keep the full input manifest on disk
+        # and fingerprint it, rather than duplicating its large final book in
+        # every result and every aggregate-index rewrite.
+        record = {**trial, 'pcap_sha256': digest,
+                  'workload_manifest_sha256': hashlib.sha256(pcap.with_suffix('.json').read_bytes()).hexdigest(),
+                  'workload': {key: value for key, value in workload.items() if key != 'final_book'},
+                  'receiver_command': command, 'valid': False}
+        if target is not None:
+            record['sender_target_manifest'] = {'sha256': hashlib.sha256(target_path.read_bytes()).hexdigest(),
+                **{key: target[key] for key in ['packets', 'payload_bytes', 'updates', 'duration_ns', 'finite_average_mbps']}}
         receiver = subprocess.Popen(ssh(config['receiver_host'], command), stdout=subprocess.PIPE,
                                     stderr=subprocess.PIPE, text=True)
         ready = ''
@@ -84,6 +115,7 @@ def main():
                 raise RuntimeError('Unexpected receiver startup: ' + ready)
             sender_command = [config['sender_binary'], sender_pcap, '--interface', config['sender_ipv4'],
                               '--port', match.group(1), '--spin']
+            sender_command = pin_sender(sender_command, config.get('sender_cpu'))
             record['sender_command'] = list(map(str, sender_command))
             sent = subprocess.run(ssh(config['sender_host'], sender_command), capture_output=True,
                                   text=True, timeout=timeout)
@@ -94,6 +126,7 @@ def main():
             reports = [json.loads(line) for line in stdout.splitlines() if line.startswith('{')]
             report = next(r for r in reports if 'receive_valid' in r)
             record['receive'] = report
+            record['sender_timing'] = qualify_sender(sent.stdout, workload, config.get('sender_timing_limits'), target=target)
             for suffix in ['-packets.csv', '-clocks.csv', '-capture.json', '-session.json']:
                 subprocess.run(['scp', '-q', f'{config["receiver_host"]}:{remote_prefix}{suffix}',
                                 str(directory / 'capture') + suffix], check=True)
@@ -110,6 +143,8 @@ def main():
                 record['valid'] &= report['zerocopy'] and report['wakeup'] == 'need' and report['batch_limit'] == 1
             if variant['path'] == 'dpdk':
                 record['valid'] &= report['rx_burst_size'] == 1 and report['timestamp_offload_advertised']
+            if config.get('sender_timing_limits'):
+                record['valid'] &= record['sender_timing']['qualified']
         except Exception as error:
             record['error'] = repr(error)
         finally:
@@ -126,12 +161,14 @@ def main():
                     record['session'] = json.loads((directory / 'capture-session.json').read_text())
                 else:
                     record['session_copy_error'] = copied.stderr
-            (directory / 'result.json').write_text(json.dumps(record, indent=2) + '\n')
+            write_json_atomic(directory / 'result.json', record)
             context['results'].append(record)
-            (args.output / 'context.json').write_text(json.dumps(context, indent=2) + '\n')
+            write_json_atomic(args.output / 'context.json', context)
         print(json.dumps({'name': trial['name'], 'valid': record['valid'], 'error': record.get('error'),
                           'latency': record.get('analysis', {}).get('hardware_to_user_ns'),
                           'rx_cpu_percent': record.get('rx_cpu_percent')}), flush=True)
+        if not restoration_verified(record):
+            raise RuntimeError('NIC restoration was not verified; stopped before another trial')
         if not record['valid'] and not config.get('continue_on_invalid', False):
             raise RuntimeError('Invalid trial retained; stopped without retry')
     if any(not r['valid'] for r in context['results']):

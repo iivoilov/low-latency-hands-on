@@ -1,6 +1,9 @@
 import unittest
+import json
+from pathlib import Path
+import tempfile
 
-from run_rx_comparison import cpu_percent, make_plan
+from run_rx_comparison import cpu_percent, make_plan, restoration_verified, write_json_atomic
 
 
 class ComparisonProtocolTests(unittest.TestCase):
@@ -27,6 +30,26 @@ class ComparisonProtocolTests(unittest.TestCase):
         self.assertEqual(cpu_percent(report, 'rx'), 100)
         self.assertEqual(cpu_percent(report, 'process'), 110)
         self.assertIsNone(cpu_percent({'measurement_wall_ns': 0}, 'rx'))
+
+    def test_failed_index_serialization_preserves_last_complete_index(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'context.json'
+            write_json_atomic(path, {'completed': 1})
+            with self.assertRaises(TypeError):
+                write_json_atomic(path, {'completed': object()})
+            self.assertEqual(json.loads(path.read_text()), {'completed': 1})
+            self.assertFalse(path.with_name('context.json.tmp').exists())
+            write_json_atomic(path, {'completed': 2})
+            self.assertEqual(json.loads(path.read_text()), {'completed': 2})
+
+    def test_loss_can_continue_only_with_an_explicit_successful_restore_audit(self):
+        record = {'valid': False, 'session': {'restored': {'driver': True, 'network': True},
+                                             'restore_errors': []}}
+        self.assertTrue(restoration_verified(record))
+        record['session']['restored']['network'] = False
+        self.assertFalse(restoration_verified(record))
+        self.assertFalse(restoration_verified({'session': {'restored': {'driver': True}}}))
+        self.assertFalse(restoration_verified({}))
 
 
 if __name__ == '__main__':

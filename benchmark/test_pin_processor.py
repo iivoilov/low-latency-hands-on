@@ -6,7 +6,10 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
+
+from pin_processor import snapshot, steady_cpu_usage
 
 
 LAUNCHER = Path(__file__).with_name('pin_processor.py')
@@ -85,6 +88,64 @@ class LauncherTests(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertNotIn('READY port=', result.stdout)
             self.assertIn('exactly one RX worker', result.stderr)
+
+    def test_cpu_accounting_uses_reported_receive_bounds(self):
+        with tempfile.TemporaryDirectory() as directory:
+            report = Path(directory) / 'processor.json'
+            metadata = Path(directory) / 'affinity.json'
+            code = CHILD.replace('time.sleep(0.8)',
+                'first=time.monotonic_ns(); time.sleep(0.8); last=time.monotonic_ns(); '
+                f'__import__("pathlib").Path({str(report)!r}).write_text('
+                '__import__("json").dumps({"first_rx_monotonic_ns":first,"last_rx_monotonic_ns":last}))')
+            p = subprocess.run([sys.executable, str(LAUNCHER), '--metadata', str(metadata),
+                                '--cpu-report', str(report), '--', sys.executable, '-u', '-c', code],
+                               capture_output=True, text=True, timeout=4)
+            self.assertEqual(p.returncode, 0, p.stderr)
+            bounds = json.loads(report.read_text())
+            cpu = json.loads(metadata.read_text())['cpu_accounting']
+            self.assertFalse(cpu['error'])
+            for role in ['rx', 'l2']:
+                usage = cpu['roles'][role]
+                self.assertGreaterEqual(usage['samples'], 2)
+                self.assertGreaterEqual(usage['start_monotonic_ns'], bounds['first_rx_monotonic_ns'])
+                self.assertLessEqual(usage['end_monotonic_ns'], bounds['last_rx_monotonic_ns'])
+
+
+class SteadyCpuTests(unittest.TestCase):
+    def test_busy_leader_and_sleeping_worker_have_distinct_cpu_counters(self):
+        code = '''import os,threading,time,json
+done=threading.Event(); worker=threading.Thread(target=done.wait); worker.start()
+print(json.dumps({'leader':os.getpid(),'worker':worker.native_id}),flush=True)
+until=time.monotonic()+1
+while time.monotonic()<until: pass
+done.set(); worker.join()
+'''
+        child = subprocess.Popen([sys.executable, '-u', '-c', code], stdout=subprocess.PIPE,
+                                 stderr=subprocess.PIPE, text=True)
+        try:
+            tids = json.loads(child.stdout.readline())
+            time.sleep(.3)
+            leader = snapshot(tids['leader'], tids['leader'])
+            worker = snapshot(tids['worker'], tids['leader'])
+            self.assertGreater(leader['user_cpu_ticks'], worker['user_cpu_ticks'])
+            child.communicate(timeout=3)
+            self.assertEqual(child.returncode, 0)
+        finally:
+            if child.poll() is None:
+                child.kill(); child.communicate()
+
+    def test_uses_only_samples_within_rx_interval(self):
+        samples = [{'sample_monotonic_ns': ns, 'user_cpu_ticks': ticks, 'system_cpu_ticks': 0}
+                   for ns, ticks in [(0, 0), (1_000_000_000, 500),
+                                     (2_000_000_000, 600), (3_000_000_000, 1000)]]
+        usage = steady_cpu_usage(samples, 1_000_000_000, 2_000_000_000, 100)
+        self.assertEqual(usage['cpu_percent'], 100)
+        self.assertEqual(usage['wall_ns'], 1_000_000_000)
+        self.assertEqual(usage['samples'], 2)
+
+    def test_short_or_missing_traffic_is_not_reported_as_zero_cpu(self):
+        self.assertIsNone(steady_cpu_usage([], 0, 0, 100))
+        self.assertIsNone(steady_cpu_usage([{'sample_monotonic_ns': 10}], 0, 20, 100))
 
 
 if __name__ == '__main__':

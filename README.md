@@ -8,22 +8,25 @@ AF_XDP zero-copy and DPDK, reporting latency tails, packet loss and CPU cost.
 
 ## Measured findings
 
-Results from 16–21 November 2026:
+Results from 16–22 November 2026:
 
 | Finding | What the experiments establish | Evidence |
 | --- | --- | --- |
 | **A benchmark lab for evaluating changes.** | Frozen workloads, controlled CPU placement, repeated trials, source/input hashes and independent wire-oracle checks make optimizations inspectable. Correctness, loss and latency are checked together. | [Methods and runners](benchmark/README.md) |
-| **C++ and Rust achieve similar application latency here.** | Across the latest combined variants, median per-run p50 is **1.35–1.52 µs** and p99.9 **3.57–4.56 µs**. Rust is close to GCC C++; Clang C++ has lower tails in this comparison. | [C++/Rust results and controls](benchmark/README.md#native-ring-and-quantity-comparison-2026-11-16) |
+| **C++ and Rust achieve similar low-load application latency.** | In the 16 November combined variants, median per-run p50 is **1.35–1.52 µs** and p99.9 **3.57–4.56 µs**. At this load, Rust is close to GCC C++; Clang C++ has lower tails. Higher-load tails differ in the headroom study below. | [C++/Rust results and controls](benchmark/README.md#native-ring-and-quantity-comparison-2026-11-16) |
 | **Tuned Linux sockets are competitive with AF_XDP and DPDK at this load.** | Observed NIC-to-RX medians differ by only **about 2–3 µs**. Polling AF_XDP/DPDK occupy **~100% of an RX core**, versus **~0.7%** for the blocking socket RX thread. | [OS vs AF_XDP vs DPDK](docs/articles/nic-to-rx.md) |
 | **Interrupt moderation materially changes the tail.** | Disabling adaptive moderation moves socket p99.9 from **~132 to ~82 µs** and AF_XDP from **~129 to ~80 µs**, close to scalar DPDK's **~78 µs**. Values are S1 medians across three repetitions. | [Ingest-time tables](#ingest-time-research-nic-to-rx) |
+| **Compiler flags need measurement.** | GCC full LTO worsens median per-run p99.9 by **25–27%**; Clang ThinLTO improves it by **2–4%** across eight profile/load points. Native targeting and combinations give mixed results. | [Flags and headroom report](docs/experiments/2026-11-21-headroom-results.md) |
 | **Optimization gains depend on context and need not combine.** | Rust's quantity-only gain did not survive combining it with ring changes. A separate decoder microbenchmark reversed its result when message order changed. | [Combined changes](benchmark/README.md#native-ring-and-quantity-comparison-2026-11-16), [decoder ordering](docs/experiments/2026-11-14-decoder-breakdown.md) |
 
-The main receiver comparisons use synthetic 503-stock workloads on a Ryzen 9 9950X, with a
-1 Gbps link and about 9.2 Mbps offered payload load. Application timings are
+The receiver comparisons use synthetic 503-stock workloads on a Ryzen 9 9950X,
+with a 1 Gbps link. Earlier studies use about 9.2 Mbps offered payload load; the
+new headroom study tests nominal 1×/2×/5×/10× speeds, about 9.2–92 Mbps average
+payload load, keeping the update and packet counts fixed. Application timings are
 **RX-to-L1 decision**; ingestion timings are **NIC-to-RX**, measured in separate
 experiments; the decoder result is a separate local WSL2 microbenchmark.
 RX CPU percentages exclude IRQ/softirq work elsewhere. Clock-read
-half-width reaches 2.385 µs in the ingestion study, so a small median difference
+half-width reaches 2.435 µs across these ingestion studies, so a small median difference
 is not a precisely isolated speedup. This establishes useful configurations and
 tradeoffs, without a universal language/API ranking or a throughput limit.
 
@@ -33,6 +36,7 @@ retain per-profile results, repetition ranges and unresolved interface errors.
 
 [Measured findings](#measured-findings) · [Run locally](#build-and-run) ·
 [Application latency](#measured-application-latency) ·
+[Compiler flags and headroom](#compiler-flags-and-load-headroom) ·
 [Ingest time research](#ingest-time-research-nic-to-rx) ·
 [Experiments](docs/experiments/README.md) · [AI-assisted development](#ai-assisted-development) ·
 [External comparisons](docs/comparisons.md)
@@ -88,8 +92,8 @@ state updates and earlier messages in the same packet.*
 The receiver was a Ryzen 9 9950X, Debian 13 / Linux 6.12.117, with 1 Gbps r8169
 Ethernet; a separate EPYC 7742 sent the stream. RX CPU 2 and book CPU 3 share L3.
 Affinity was verified, but cores were not isolated from OS work. Builds were
-GCC 14.2 O3, Clang 19.1 O3 and Rust 1.99.1 release, without LTO or native target
-flags. Containers and keyed hashing differ between languages, so this compares
+GCC 14.2 O3, Clang 19.1 O3 and Rust 1.99.1 release, without native targeting
+or cross-crate LTO. Rust's `lto=false` control retains local ThinLTO. Containers and keyed hashing differ between languages, so this compares
 implementations and toolchains rather than isolating a language effect.
 
 Both profiles use seed 44, 503 symbols, 30,180 initialization adds and 1,000,000
@@ -98,11 +102,33 @@ every 100 ms; S2 uses 25 ms every 250 ms. Rates count PITCH UDP payload bits.
 The cycle average is 9.2 Mbps; this limited offered load does not establish
 capacity. Activity is synthetic, not fitted to real exchange traffic.
 
-The latest study validated 54 new trials covering ring-only, quantity-only and
+The 16 November study validated 54 new trials covering ring-only, quantity-only and
 combined changes, reusing 18 earlier controls after runtime-source checks.
 The chart selects the combined variant implemented in current source. The
 [earlier 503-stock table](docs/experiments/2026-11-16-sp500.md) is the pre-change
 control. Historical L2-only timings use a different endpoint and stay separate.
+
+## Compiler flags and load headroom
+
+**360 fresh primary trials:** 288 processor and 72 OS/AF_XDP/DPDK NIC-to-RX
+measurements, all with complete target-feed counts and no detected feed loss.
+Each nominal 1×/2×/5×/10× speed replays the **same one million updates and 128,774
+packets**, with three repetitions per point. The processor matrix crosses GCC,
+Clang and Rust with control, LTO, native targeting and both flags; RX-only builds
+remain fixed. Actual achieved rates and sender slip are retained without timing
+rejection; the report identifies the calibrated commanded schedules separately.
+
+At nominal 10×, C++ control p99.9 is **~32–35 µs**, while Rust control
+reaches **~4.9–5.2 ms**, despite similar p50/p99 and exact final-state agreement.
+The Rust tail mechanism remains unresolved; these are implementation-specific
+observations. Ingestion p50 differs by only **~1–3 µs**, with polling paths using
+**~100% RX CPU**, versus **~0.7–5.7%** for sockets over the tested load range.
+Tail benefits vary, and this sweep does not establish maximum capacity.
+
+[Full report: compiler effects, headroom tables and interpretation](docs/experiments/2026-11-21-headroom-results.md) ·
+[Protocol](docs/experiments/2026-11-21-headroom-protocol.md) ·
+[Processor JSON](docs/experiments/2026-11-21-headroom-processor-results.json) ·
+[NIC-to-RX JSON](docs/experiments/2026-11-21-headroom-ingestion-results.json)
 
 ## Ingest time research: NIC to RX
 

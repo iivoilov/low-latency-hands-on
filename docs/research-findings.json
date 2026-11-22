@@ -2,7 +2,7 @@
   "format_version": 1,
   "project": "Low-Latency Hands-On",
   "repository": "https://github.com/iivoilov/low-latency-hands-on",
-  "updated_on": "2026-11-21",
+  "updated_on": "2026-11-22",
   "purpose": "Evidence index for the visible README findings; paths are relative to the repository root and JSON pointers address the linked result files.",
   "keywords": [
     "C++",
@@ -16,7 +16,11 @@
     "hardware RX timestamps",
     "tail latency",
     "CPU cost",
-    "reproducible benchmarks"
+    "reproducible benchmarks",
+    "LTO",
+    "ThinLTO",
+    "native CPU targeting",
+    "load headroom"
   ],
   "measurement_conventions": {
     "percentiles": "Nearest rank within a run; median of three per-run percentiles in the quoted summaries; profiles are not pooled.",
@@ -48,7 +52,7 @@
     },
     {
       "id": "cpp-rust-performance-band",
-      "summary": "These C++ and Rust implementations achieve similar microsecond-scale application latency, with distinct tails.",
+      "summary": "At about 9.2 Mbps offered payload load, these C++ and Rust implementations achieve similar microsecond-scale application latency, with distinct tails.",
       "measured_on": "2026-11-16",
       "stage": "application RX-to-L1 decision",
       "evidence": {
@@ -64,7 +68,8 @@
         "seed": 44,
         "symbols": 503,
         "measured_updates_per_run": 1000000,
-        "repetitions_per_profile_build": 3
+        "repetitions_per_profile_build": 3,
+        "offered_payload_mbps_approximately": 9.2
       },
       "observations": [
         {
@@ -125,12 +130,13 @@
       "limitations": [
         "Different containers, hashing implementations and compilers prevent isolating a language effect.",
         "Similar medians do not mean equal tails.",
-        "Earlier baseline controls were reused after source-equivalence checks and were not interleaved with the changed variants."
+        "Earlier baseline controls were reused after source-equivalence checks and were not interleaved with the changed variants.",
+        "The newer fixed-count headroom study finds millisecond Rust p99.9 at higher loads; low-load closeness does not establish equal high-load tails."
       ]
     },
     {
       "id": "linux-sockets-versus-kernel-bypass",
-      "summary": "Tuned Linux sockets are competitive at the tested load; observed median differences of about 2\u20133 microseconds accompany a much larger polling CPU cost.",
+      "summary": "Tuned Linux sockets are competitive at the tested load; observed median differences of about 2–3 microseconds accompany a much larger polling CPU cost.",
       "measured_on": "2026-11-21",
       "stage": "NIC-to-RX",
       "evidence": {
@@ -247,6 +253,503 @@
       "limitations": [
         "The decoder ordering result is a local WSL2 batch-average microbenchmark, not a per-packet receiver latency result.",
         "Small quantity/ring changes are implementation-specific and use reused baseline controls."
+      ]
+    },
+    {
+      "id": "compiler-flags-effects",
+      "summary": "GCC full LTO regresses median per-run p99.9 by about 25–27%; Clang ThinLTO improves it by about 2–4%; native targeting and combined effects vary.",
+      "stage": "application RX-to-L1 decision",
+      "evidence": {
+        "report": "docs/experiments/2026-11-21-headroom-results.md",
+        "protocol": "docs/experiments/2026-11-21-headroom-protocol.md",
+        "results": "docs/experiments/2026-11-21-headroom-processor-results.json"
+      },
+      "scope": {
+        "builds": 12,
+        "toolchains": [
+          "GCC 14.2",
+          "Clang 19.1",
+          "Rust 1.99.1"
+        ],
+        "repetitions_per_point": 3,
+        "profile_load_points": 8
+      },
+      "observations": [
+        {
+          "compiler": "gcc",
+          "flags": "lto",
+          "p99_9_ratio_min": 1.2473435655253837,
+          "p99_9_ratio_max": 1.2669491525423728,
+          "points_with_smaller_median_p99_9": 0,
+          "points": 8,
+          "comparisons": [
+            {
+              "variant_pointer": "/summary/40",
+              "control_pointer": "/summary/32"
+            },
+            {
+              "variant_pointer": "/summary/42",
+              "control_pointer": "/summary/34"
+            },
+            {
+              "variant_pointer": "/summary/43",
+              "control_pointer": "/summary/35"
+            },
+            {
+              "variant_pointer": "/summary/41",
+              "control_pointer": "/summary/33"
+            },
+            {
+              "variant_pointer": "/summary/44",
+              "control_pointer": "/summary/36"
+            },
+            {
+              "variant_pointer": "/summary/46",
+              "control_pointer": "/summary/38"
+            },
+            {
+              "variant_pointer": "/summary/47",
+              "control_pointer": "/summary/39"
+            },
+            {
+              "variant_pointer": "/summary/45",
+              "control_pointer": "/summary/37"
+            }
+          ]
+        },
+        {
+          "compiler": "gcc",
+          "flags": "native",
+          "p99_9_ratio_min": 1.0020120724346075,
+          "p99_9_ratio_max": 1.0426378624218307,
+          "points_with_smaller_median_p99_9": 0,
+          "points": 8,
+          "comparisons": [
+            {
+              "variant_pointer": "/summary/48",
+              "control_pointer": "/summary/32"
+            },
+            {
+              "variant_pointer": "/summary/50",
+              "control_pointer": "/summary/34"
+            },
+            {
+              "variant_pointer": "/summary/51",
+              "control_pointer": "/summary/35"
+            },
+            {
+              "variant_pointer": "/summary/49",
+              "control_pointer": "/summary/33"
+            },
+            {
+              "variant_pointer": "/summary/52",
+              "control_pointer": "/summary/36"
+            },
+            {
+              "variant_pointer": "/summary/54",
+              "control_pointer": "/summary/38"
+            },
+            {
+              "variant_pointer": "/summary/55",
+              "control_pointer": "/summary/39"
+            },
+            {
+              "variant_pointer": "/summary/53",
+              "control_pointer": "/summary/37"
+            }
+          ]
+        },
+        {
+          "compiler": "gcc",
+          "flags": "native-lto",
+          "p99_9_ratio_min": 1.1790744466800804,
+          "p99_9_ratio_max": 1.2090395480225988,
+          "points_with_smaller_median_p99_9": 0,
+          "points": 8,
+          "comparisons": [
+            {
+              "variant_pointer": "/summary/56",
+              "control_pointer": "/summary/32"
+            },
+            {
+              "variant_pointer": "/summary/58",
+              "control_pointer": "/summary/34"
+            },
+            {
+              "variant_pointer": "/summary/59",
+              "control_pointer": "/summary/35"
+            },
+            {
+              "variant_pointer": "/summary/57",
+              "control_pointer": "/summary/33"
+            },
+            {
+              "variant_pointer": "/summary/60",
+              "control_pointer": "/summary/36"
+            },
+            {
+              "variant_pointer": "/summary/62",
+              "control_pointer": "/summary/38"
+            },
+            {
+              "variant_pointer": "/summary/63",
+              "control_pointer": "/summary/39"
+            },
+            {
+              "variant_pointer": "/summary/61",
+              "control_pointer": "/summary/37"
+            }
+          ]
+        },
+        {
+          "compiler": "clang",
+          "flags": "lto",
+          "p99_9_ratio_min": 0.9609665427509294,
+          "p99_9_ratio_max": 0.9782270606531882,
+          "points_with_smaller_median_p99_9": 8,
+          "points": 8,
+          "comparisons": [
+            {
+              "variant_pointer": "/summary/8",
+              "control_pointer": "/summary/0"
+            },
+            {
+              "variant_pointer": "/summary/10",
+              "control_pointer": "/summary/2"
+            },
+            {
+              "variant_pointer": "/summary/11",
+              "control_pointer": "/summary/3"
+            },
+            {
+              "variant_pointer": "/summary/9",
+              "control_pointer": "/summary/1"
+            },
+            {
+              "variant_pointer": "/summary/12",
+              "control_pointer": "/summary/4"
+            },
+            {
+              "variant_pointer": "/summary/14",
+              "control_pointer": "/summary/6"
+            },
+            {
+              "variant_pointer": "/summary/15",
+              "control_pointer": "/summary/7"
+            },
+            {
+              "variant_pointer": "/summary/13",
+              "control_pointer": "/summary/5"
+            }
+          ]
+        },
+        {
+          "compiler": "clang",
+          "flags": "native",
+          "p99_9_ratio_min": 0.9736842105263158,
+          "p99_9_ratio_max": 1.0,
+          "points_with_smaller_median_p99_9": 7,
+          "points": 8,
+          "comparisons": [
+            {
+              "variant_pointer": "/summary/16",
+              "control_pointer": "/summary/0"
+            },
+            {
+              "variant_pointer": "/summary/18",
+              "control_pointer": "/summary/2"
+            },
+            {
+              "variant_pointer": "/summary/19",
+              "control_pointer": "/summary/3"
+            },
+            {
+              "variant_pointer": "/summary/17",
+              "control_pointer": "/summary/1"
+            },
+            {
+              "variant_pointer": "/summary/20",
+              "control_pointer": "/summary/4"
+            },
+            {
+              "variant_pointer": "/summary/22",
+              "control_pointer": "/summary/6"
+            },
+            {
+              "variant_pointer": "/summary/23",
+              "control_pointer": "/summary/7"
+            },
+            {
+              "variant_pointer": "/summary/21",
+              "control_pointer": "/summary/5"
+            }
+          ]
+        },
+        {
+          "compiler": "clang",
+          "flags": "native-lto",
+          "p99_9_ratio_min": 0.9675642594859241,
+          "p99_9_ratio_max": 1.0103026400515132,
+          "points_with_smaller_median_p99_9": 5,
+          "points": 8,
+          "comparisons": [
+            {
+              "variant_pointer": "/summary/24",
+              "control_pointer": "/summary/0"
+            },
+            {
+              "variant_pointer": "/summary/26",
+              "control_pointer": "/summary/2"
+            },
+            {
+              "variant_pointer": "/summary/27",
+              "control_pointer": "/summary/3"
+            },
+            {
+              "variant_pointer": "/summary/25",
+              "control_pointer": "/summary/1"
+            },
+            {
+              "variant_pointer": "/summary/28",
+              "control_pointer": "/summary/4"
+            },
+            {
+              "variant_pointer": "/summary/30",
+              "control_pointer": "/summary/6"
+            },
+            {
+              "variant_pointer": "/summary/31",
+              "control_pointer": "/summary/7"
+            },
+            {
+              "variant_pointer": "/summary/29",
+              "control_pointer": "/summary/5"
+            }
+          ]
+        },
+        {
+          "compiler": "rust",
+          "flags": "lto",
+          "p99_9_ratio_min": 0.9878912932116027,
+          "p99_9_ratio_max": 1.13940348683525,
+          "points_with_smaller_median_p99_9": 3,
+          "points": 8,
+          "comparisons": [
+            {
+              "variant_pointer": "/summary/72",
+              "control_pointer": "/summary/64"
+            },
+            {
+              "variant_pointer": "/summary/74",
+              "control_pointer": "/summary/66"
+            },
+            {
+              "variant_pointer": "/summary/75",
+              "control_pointer": "/summary/67"
+            },
+            {
+              "variant_pointer": "/summary/73",
+              "control_pointer": "/summary/65"
+            },
+            {
+              "variant_pointer": "/summary/76",
+              "control_pointer": "/summary/68"
+            },
+            {
+              "variant_pointer": "/summary/78",
+              "control_pointer": "/summary/70"
+            },
+            {
+              "variant_pointer": "/summary/79",
+              "control_pointer": "/summary/71"
+            },
+            {
+              "variant_pointer": "/summary/77",
+              "control_pointer": "/summary/69"
+            }
+          ]
+        },
+        {
+          "compiler": "rust",
+          "flags": "native",
+          "p99_9_ratio_min": 0.9842441090229489,
+          "p99_9_ratio_max": 1.0429917792292547,
+          "points_with_smaller_median_p99_9": 2,
+          "points": 8,
+          "comparisons": [
+            {
+              "variant_pointer": "/summary/80",
+              "control_pointer": "/summary/64"
+            },
+            {
+              "variant_pointer": "/summary/82",
+              "control_pointer": "/summary/66"
+            },
+            {
+              "variant_pointer": "/summary/83",
+              "control_pointer": "/summary/67"
+            },
+            {
+              "variant_pointer": "/summary/81",
+              "control_pointer": "/summary/65"
+            },
+            {
+              "variant_pointer": "/summary/84",
+              "control_pointer": "/summary/68"
+            },
+            {
+              "variant_pointer": "/summary/86",
+              "control_pointer": "/summary/70"
+            },
+            {
+              "variant_pointer": "/summary/87",
+              "control_pointer": "/summary/71"
+            },
+            {
+              "variant_pointer": "/summary/85",
+              "control_pointer": "/summary/69"
+            }
+          ]
+        },
+        {
+          "compiler": "rust",
+          "flags": "native-lto",
+          "p99_9_ratio_min": 0.9089080401240505,
+          "p99_9_ratio_max": 1.0393258426966292,
+          "points_with_smaller_median_p99_9": 4,
+          "points": 8,
+          "comparisons": [
+            {
+              "variant_pointer": "/summary/88",
+              "control_pointer": "/summary/64"
+            },
+            {
+              "variant_pointer": "/summary/90",
+              "control_pointer": "/summary/66"
+            },
+            {
+              "variant_pointer": "/summary/91",
+              "control_pointer": "/summary/67"
+            },
+            {
+              "variant_pointer": "/summary/89",
+              "control_pointer": "/summary/65"
+            },
+            {
+              "variant_pointer": "/summary/92",
+              "control_pointer": "/summary/68"
+            },
+            {
+              "variant_pointer": "/summary/94",
+              "control_pointer": "/summary/70"
+            },
+            {
+              "variant_pointer": "/summary/95",
+              "control_pointer": "/summary/71"
+            },
+            {
+              "variant_pointer": "/summary/93",
+              "control_pointer": "/summary/69"
+            }
+          ]
+        }
+      ],
+      "limitations": [
+        "Within-compiler ratios compare the same profile/load; no universal compiler rule or statistical significance is established.",
+        "Rust control lto=false retains local ThinLTO; cross-crate ThinLTO is the experimental variable, with 16 codegen units fixed.",
+        "Container/hash implementation and per-process random keys differ; this is not an intrinsic language comparison."
+      ]
+    },
+    {
+      "id": "fixed-count-load-headroom",
+      "summary": "All 360 primary measurements have complete target-feed counts; higher load exposes millisecond Rust p99.9 while C++ control remains in tens of microseconds.",
+      "evidence": {
+        "report": "docs/experiments/2026-11-21-headroom-results.md",
+        "processor_results": "docs/experiments/2026-11-21-headroom-processor-results.json",
+        "ingestion_results": "docs/experiments/2026-11-21-headroom-ingestion-results.json"
+      },
+      "scope": {
+        "nominal_replay_speeds": [
+          1,
+          2,
+          5,
+          10
+        ],
+        "commanded_replay_speeds": [
+          1,
+          2,
+          5.05,
+          10.15
+        ],
+        "measured_updates_per_run": 1000000,
+        "input_packets_per_run": 128774,
+        "processor_trials": 288,
+        "ingestion_trials": 72,
+        "detected_target_feed_loss": 0,
+        "sender_timing_policy": "report-only; actual rates, stretch and maximum deadline lateness retained"
+      },
+      "application_observations": [
+        {
+          "build": "gcc-control",
+          "profile": "S1",
+          "nominal_speed": 10,
+          "p50_us": 7.25,
+          "p99_us": 30.46,
+          "p99_9_us": 35.0,
+          "source_pointer": "/summary/33"
+        },
+        {
+          "build": "gcc-control",
+          "profile": "S2",
+          "nominal_speed": 10,
+          "p50_us": 7.18,
+          "p99_us": 30.09,
+          "p99_9_us": 34.76,
+          "source_pointer": "/summary/37"
+        },
+        {
+          "build": "clang-control",
+          "profile": "S1",
+          "nominal_speed": 10,
+          "p50_us": 6.65,
+          "p99_us": 27.77,
+          "p99_9_us": 31.8,
+          "source_pointer": "/summary/1"
+        },
+        {
+          "build": "clang-control",
+          "profile": "S2",
+          "nominal_speed": 10,
+          "p50_us": 6.65,
+          "p99_us": 27.821,
+          "p99_9_us": 32.28,
+          "source_pointer": "/summary/5"
+        },
+        {
+          "build": "rust-control",
+          "profile": "S1",
+          "nominal_speed": 10,
+          "p50_us": 7.44,
+          "p99_us": 33.08,
+          "p99_9_us": 5219.635,
+          "source_pointer": "/summary/65"
+        },
+        {
+          "build": "rust-control",
+          "profile": "S2",
+          "nominal_speed": 10,
+          "p50_us": 7.42,
+          "p99_us": 32.7,
+          "p99_9_us": 4890.035,
+          "source_pointer": "/summary/69"
+        }
+      ],
+      "limitations": [
+        "Nominal speed labels must be read alongside achieved rates; no saturation boundary or production latency SLO was established.",
+        "The current Rust high-load tail mechanism is unresolved; LTO/native flags do not remove it.",
+        "NIC-to-RX and RX-to-L1 are separate stages and their percentiles must not be added.",
+        "Faster fixed-count runs are shorter. Interface/device error increments remain unresolved despite complete target counts.",
+        "Maximum selected PHC clock-read half-width is 2.435 microseconds; physical-wire calibration is unverified."
       ]
     }
   ],

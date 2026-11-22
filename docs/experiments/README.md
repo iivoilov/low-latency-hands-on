@@ -1,6 +1,6 @@
 # Experiments and measurement methods
 
-Measurements were collected on 12–21 November 2026. The names below are hardware
+Measurements were collected on 12–22 November 2026. The names below are hardware
 labels, not host names. [Machine-readable hardware](../../configs/hardware.json)
 and [profile parameters/checksums](profiles.json) accompany the reports.
 
@@ -12,6 +12,19 @@ and [profile parameters/checksums](profiles.json) accompany the reports.
 The Ryzen system has one NUMA node and two 32 MiB L3 domains. The EPYC system
 has two NUMA nodes and runs other server workloads; the tested NIC and RX/L2
 cores are on node 0. Placement pins are not exclusive CPU reservations.
+
+## Compiler flags and headroom
+
+[Full report](2026-11-21-headroom-results.md) ·
+[Protocol](2026-11-21-headroom-protocol.md) ·
+[Processor CSV](2026-11-21-headroom-processor-results.csv) ·
+[NIC-to-RX CSV](2026-11-21-headroom-ingestion-results.csv)
+
+288/288 processor and 72/72 RX-only trials have complete target counts. GCC LTO
+regresses, Clang ThinLTO shows a small gain, and Rust has an unresolved millisecond
+high-load tail. The fixed-count 1×/2×/5×/10× study records actual rate/slip, CPU,
+loss and clock uncertainty. These newer runs use Linux 6.12.117 and the X550T
+receiver at 1 Gbps; the historical hardware table above refers to earlier studies.
 
 ## Reports
 

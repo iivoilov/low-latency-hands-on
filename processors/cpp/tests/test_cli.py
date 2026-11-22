@@ -58,6 +58,10 @@ def finish(process, report, *, success):
     assert data['threads'] == 2 and data['clock'] == 'CLOCK_MONOTONIC'
     assert data['timing_boundary'] == 'recvmsg_return_to_message_l1_decision'
     assert 'rx_to_l2' not in data
+    assert data['last_rx_monotonic_ns'] >= data['first_rx_monotonic_ns']
+    assert data['receive_span_ns'] == data['last_rx_monotonic_ns'] - data['first_rx_monotonic_ns']
+    assert bool(data['first_rx_monotonic_ns']) == bool(data['received_packets'])
+    assert data['max_trades'] > 0
     return data, stdout, stderr
 
 

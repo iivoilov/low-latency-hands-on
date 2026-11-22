@@ -301,6 +301,8 @@ std::string report(const Options& options, const low_latency::Processor& process
         << ",\n  \"skipped_market_messages\": " << stats.skipped_market_messages
         << ",\n  \"received_payload_bytes\": " << rx.bytes
         << ",\n  \"receive_span_ns\": " << (rx.last_rx - rx.first_rx)
+        << ",\n  \"first_rx_monotonic_ns\": " << rx.first_rx
+        << ",\n  \"last_rx_monotonic_ns\": " << rx.last_rx
         << ",\n  \"receive_buffer_requested\": " << options.receive_buffer
         << ",\n  \"receive_buffer_actual\": " << buffer
         << ",\n  \"kernel_drop_counter_available\": " << drop_counter

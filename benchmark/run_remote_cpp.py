@@ -14,6 +14,8 @@ import shlex
 import statistics
 import subprocess
 
+from sender_timing import pin_sender, qualify_sender, validate_reference
+
 
 def ssh(host, arguments):
     return ['ssh', '-T', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10', host, shlex.join(map(str, arguments))]
@@ -130,6 +132,15 @@ def main():
     parser.add_argument('--continue-on-invalid', action='store_true',
                         help='Keep failed attempts and run remaining trials; return failure after the batch')
     parser.add_argument('--observe-affinity', action='store_true', help='Record per-thread placement before READY and during the run')
+    parser.add_argument('--observe-cpu', action='store_true',
+                        help='Collect thread CPU samples wholly inside the processor receive interval')
+    parser.add_argument('--max-trades', type=int, help='Explicit fixed retained-execution limit for every build')
+    parser.add_argument('--sender-cpu', type=int, help='Pin only the sender process to this CPU')
+    parser.add_argument('--sender-target-manifest', type=Path,
+                        help='Nominal timing reference for a calibrated schedule; identical ordered frames required')
+    parser.add_argument('--max-sender-rate-error', type=float)
+    parser.add_argument('--max-sender-slip-fraction', type=float)
+    parser.add_argument('--max-sender-lateness-ns', type=int)
     parser.add_argument('--affinity-config', type=Path,
                         default=Path(__file__).resolve().parents[1] / 'configs/baseline.json',
                         help='Baseline RX/L2 placement configuration')
@@ -147,17 +158,29 @@ def main():
     except ValueError as error:
         parser.error(str(error))
     args.rx_cpu, args.l2_cpu, args.observer_cpu = (settings[k] for k in ('rx_cpu', 'l2_cpu', 'observer_cpu'))
-    observe_affinity = args.observe_affinity or any(cpu is not None for cpu in (args.rx_cpu, args.l2_cpu, args.observer_cpu, args.startup_cpu))
+    observe_affinity = args.observe_affinity or args.observe_cpu or any(cpu is not None for cpu in (args.rx_cpu, args.l2_cpu, args.observer_cpu, args.startup_cpu))
     if any(cpu is not None and cpu < 0 for cpu in (args.rx_cpu, args.l2_cpu, args.observer_cpu, args.startup_cpu)):
         parser.error('CPU numbers must be nonnegative')
     if args.repeats < 1 or any(not re.fullmatch(r'[A-Za-z0-9_-]+', name) for name in args.builds):
         parser.error('Need positive repeats and simple build names')
+    if args.max_trades is not None and not 1 <= args.max_trades <= 100_000_000:
+        parser.error('--max-trades must be in 1..100000000')
+    sender_limits = {key: value for key, value in [
+        ('max_rate_error_fraction', args.max_sender_rate_error),
+        ('max_schedule_slip_fraction', args.max_sender_slip_fraction),
+        ('max_lateness_ns', args.max_sender_lateness_ns)] if value is not None}
+    if (args.sender_cpu is not None and args.sender_cpu < 0) or any(
+            not math.isfinite(v) or v < 0 for v in sender_limits.values()):
+        parser.error('Sender CPU and finite timing limits must be nonnegative')
     if args.profile.is_absolute() or '..' in args.profile.parts:
         parser.error('--profile must stay relative to the project root')
     if not re.fullmatch(r'[A-Za-z0-9_-]+', args.output.name):
         parser.error('Use a simple output-directory basename for the remote result directory')
     args.output.mkdir(parents=True, exist_ok=False)
     manifest = json.loads(args.profile.with_suffix('.json').read_text())
+    sender_target = json.loads(args.sender_target_manifest.read_text()) if args.sender_target_manifest else None
+    if sender_target is not None:
+        validate_reference(manifest, sender_target)
     run_timeout = max(15, math.ceil(manifest['duration_ns'] / 1e9 * 1.5 + 10))
     digest = hashlib.sha256(args.profile.read_bytes()).hexdigest()
     receiver_root = PurePosixPath(args.receiver_root)
@@ -226,6 +249,12 @@ def main():
                'affinity_requested': {'observe': observe_affinity, 'rx_cpu': args.rx_cpu,
                                       'l2_cpu': args.l2_cpu, 'observer_cpu': args.observer_cpu},
                'run_timeout_seconds': run_timeout,
+               'observe_cpu': args.observe_cpu, 'max_trades_override': args.max_trades,
+               'sender_cpu': args.sender_cpu, 'sender_timing_limits': sender_limits,
+               'sender_target_manifest': ({'path': str(args.sender_target_manifest),
+                   'sha256': hashlib.sha256(args.sender_target_manifest.read_bytes()).hexdigest(),
+                   **{key: sender_target[key] for key in ['packets', 'payload_bytes', 'updates', 'duration_ns', 'finite_average_mbps']}}
+                   if sender_target is not None else None),
                'remote_results': str(remote_results), 'results': []}
     context_path = args.output / 'context.json'
     context_path.write_text(json.dumps(context, indent=2) + '\n')
@@ -242,9 +271,13 @@ def main():
                    '--interface', args.receiver_interface, '--port', '0',
                    '--unit', str(manifest['unit']), '--warmup-messages', str(manifest['initialization_messages']),
                    '--messages', str(manifest['updates']), '--output', remote_report]
+        if args.max_trades is not None:
+            command += ['--max-trades', str(args.max_trades)]
         if observe_affinity:
             launcher = ['python3', receiver_root / 'benchmark' / 'pin_processor.py',
                         '--metadata', remote_run / 'affinity.json']
+            if args.observe_cpu:
+                launcher += ['--cpu-report', remote_report]
             for flag, cpu in [('--rx-cpu', args.rx_cpu), ('--l2-cpu', args.l2_cpu), ('--observer-cpu', args.observer_cpu), ('--startup-cpu', args.startup_cpu)]:
                 if cpu is not None:
                     launcher.extend([flag, str(cpu)])
@@ -263,6 +296,7 @@ def main():
                               sender_root / 'build' / args.sender_build / 'play_feed',
                               sender_root / str(args.profile), '--interface', args.sender_interface,
                               '--port', match.group(1), '--spin']
+            sender_command = pin_sender(sender_command, args.sender_cpu)
             player = subprocess.run(ssh(args.sender_host, sender_command), capture_output=True,
                                     text=True, timeout=run_timeout + 10)
             stdout, stderr = receiver.communicate(timeout=run_timeout + 10)
@@ -285,21 +319,29 @@ def main():
                 for role in affinity['roles'].values()))
             metric, boundary, latency = latency_measurement(result)
             l2_matches = result['final_book'] == manifest['final_book']
+            cpu = affinity.get('cpu_accounting') if affinity else None
+            cpu_verified = not args.observe_cpu or bool(cpu and not cpu['error'] and
+                                                        all(cpu['roles'].get(role) for role in ['rx', 'l2']))
             valid = (receiver.returncode == 0 and player.returncode == 0 and result['benchmark_valid']
                      and result['complete'] and result['book_current'] and l2_matches
-                     and latency['samples'] == manifest['updates'] and affinity_verified)
+                     and latency['samples'] == manifest['updates'] and affinity_verified and cpu_verified)
             rate_match = re.search(r'actual_mbps=([\d.eE+-]+)', player.stdout)
             sender_mbps = float(rate_match.group(1)) if rate_match else None
+            sender_timing = qualify_sender(player.stdout, manifest, sender_limits, target=sender_target)
+            if sender_limits:
+                valid &= sender_timing['qualified']
             record = {'build': name, 'repeat': repeat, 'valid': valid, 'l2_matches': l2_matches,
                       'error': result['error'], 'complete': result['complete'],
                       'affinity': affinity,
                       'affinity_verified': affinity_verified,
+                      'cpu_accounting': cpu, 'cpu_verified': cpu_verified,
                       'receiver_exit': receiver.returncode, 'sender_exit': player.returncode,
                       'latency_metric': metric, 'timing_boundary': boundary,
                       'latency': latency, 'queue_wait': result['queue_wait'],
                       'l1_decisions': result.get('l1_decisions'),
                       'l1_updates': result.get('l1_updates'), 'l1_no_updates': result.get('l1_no_updates'),
                       'sender_mbps': sender_mbps,
+                      'sender_timing': sender_timing,
                       'rate_within_5pct': sender_mbps is not None and abs(sender_mbps / manifest['finite_average_mbps'] - 1) < 0.05,
                       'kernel_drops': result['kernel_dropped_packets'], 'ring_drops': result['ring_dropped_packets'],
                       'missing_messages': result['missing_messages'], 'receiver_command': list(map(str, command)),

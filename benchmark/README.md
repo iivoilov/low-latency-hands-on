@@ -281,6 +281,27 @@ on the orchestration machine and sender. The runner checks PCAP SHA-256 before
 sending. For a LAN test, verify multicast reaches the receiving interface and
 that both hosts allow the selected group/UDP port.
 
+## Compiler flags and fixed-count headroom
+
+The [headroom report](../docs/experiments/2026-11-21-headroom-results.md) and
+[protocol](../docs/experiments/2026-11-21-headroom-protocol.md) cover separate
+processor (288 trials) and NIC-to-RX (72 trials) matrices at nominal 1×/2×/5×/10×.
+`headroom_plan.py` writes the shuffled plan; `scale_pcap_time.py` retimes identical
+frames with a fixed one-million-update population. LTO and native targeting are
+independent factors in the processor matrix. `build_rust.py` records actual Cargo
+profile overrides, including cross-crate ThinLTO versus the current local-ThinLTO
+control. The sender binary remains fixed.
+
+`run_remote_cpp.py --observe-cpu` uses the external observer and existing first/last
+RX report bounds to exclude startup/reporting from per-thread CPU samples.
+`--max-trades 1000000` fixes retained-execution capacity. A calibrated schedule
+can use `--sender-target-manifest`; the RX coordinator accepts `target_manifest`
+per profile. Sender rate/stretch/lateness are report-only for this study; omit
+optional timing-limit flags. Packet counts, correctness, loss, placement and clock
+integrity still qualify measurements. The two matrices run serially, with verified
+NIC restoration between receive-only trials. Read nominal labels alongside actual
+rates and keep the two latency boundaries separate.
+
 ## Run a comparison
 
 The following values are placeholders. Replace SSH names, absolute checkout
@@ -363,3 +384,11 @@ RX filter, retains raw packet and clock CSVs, and correlates clocks afterward.
 `--software-only` replaces `--phc` for software-only capture. Stop the privileged
 session afterward and verify restoration. Inspect [the hardware report](../docs/experiments/2026-11-12-hardware-rx.md)
 for measurement limits and interpretation.
+
+## Optional capture analysis tools
+
+`analyze_af_xdp_capture.py PREFIX` correlates per-packet XDP markers with the
+hardware and userspace timestamps, reporting NIC-to-XDP and XDP-to-user
+components. Component percentiles are not additive.
+`plot_rx_comparison.py RESULTS OUTPUT_PREFIX` can render reviewed receive
+comparisons with optional matplotlib; published headroom results use tables.
